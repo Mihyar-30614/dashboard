@@ -1174,3 +1174,30 @@ header button:hover {
   margin-top: auto;
   font-size: var(--text-sm);
 }
+
+/* App errors: per-app error-log counts. */
+.ov-errors__row {
+  align-items: flex-start;
+}
+.ov-errors__app,
+.ov-errors__body {
+  min-width: 0;
+}
+.ov-errors__body {
+  display: flex;
+  flex-direction: column;
+}
+.ov-errors__msg {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-errors__end {
+  gap: 12px;
+}
+.ov-errors__counts {
+  display: grid;
+  grid-template-columns: repeat(3, 2.6em);
+  text-align: right;
+  font-size: var(--text-sm);
+}

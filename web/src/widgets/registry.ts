@@ -23,7 +23,7 @@ import {
   SpWalletMoney,
 } from "./sportly";
 import { HdPriceCreep, HdSpend, HdTodoFlow } from "./honeydoeh";
-import { OvAttention, OvFleet, OvWeek, Pulse } from "./overview";
+import { OvAttention, OvErrors, OvFleet, OvOverlap, OvWeek, Pulse } from "./overview";
 import SqlWidget from "./sql";
 
 type WidgetMeta = (typeof widgetsMeta)[number];
@@ -43,6 +43,8 @@ const COMPONENTS: Record<string, FC<any>> = {
   ov_fleet: OvFleet,
   ov_attention: OvAttention,
   ov_week: OvWeek,
+  ov_overlap: OvOverlap,
+  ov_errors: OvErrors,
   pulse: Pulse,
   app_status: AppStatus,
   health: HealthCard,

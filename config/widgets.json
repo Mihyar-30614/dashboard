@@ -24,11 +24,35 @@
     "paramsSchema": []
   },
   {
+    "kind": "ov_errors",
+    "label": "App errors",
+    "description": "Errors each app logged in the last hour, day and week, with the messages that repeat most.",
+    "defaultSize": {
+      "w": 7,
+      "h": 5
+    },
+    "scope": "overview",
+    "cross": true,
+    "paramsSchema": []
+  },
+  {
     "kind": "ov_week",
     "label": "Next 7 days",
     "description": "Games, bills and todos coming up across the apps.",
     "defaultSize": {
       "w": 7,
+      "h": 5
+    },
+    "scope": "overview",
+    "cross": true,
+    "paramsSchema": []
+  },
+  {
+    "kind": "ov_overlap",
+    "label": "HoneyDoEh × DebtManager",
+    "description": "How many people use both apps, and how many households scan receipts: whether sending receipt spending into DebtManager budgets is worth building.",
+    "defaultSize": {
+      "w": 5,
       "h": 5
     },
     "scope": "overview",

@@ -12,6 +12,8 @@ import * as dm from "../insights/debtmanager.js";
 import * as sp from "../insights/sportly.js";
 import * as hd from "../insights/honeydoeh.js";
 import * as ov from "../insights/overview.js";
+import { overlap } from "../insights/overlap.js";
+import { errors } from "../insights/errors.js";
 
 const TTL_MS = 30_000;
 const ERR_TTL_MS = 10_000;
@@ -104,6 +106,8 @@ const KINDS = {
   ov_fleet: () => ov.fleet(),
   ov_attention: () => ov.attention(),
   ov_week: () => ov.week(),
+  ov_overlap: () => overlap(),
+  ov_errors: () => errors(),
   pulse: ({ pool, appCfg }) => ov.pulse(pool, appCfg),
 };
 

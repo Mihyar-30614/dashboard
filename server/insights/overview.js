@@ -6,6 +6,7 @@ import { query } from "../db.js";
 import { checkHealth } from "../collectors/health.js";
 import { snapshot as pm2Snapshot } from "../collectors/pm2.js";
 import { traffic } from "./traffic.js";
+import { summarizeErrors } from "../collectors/errors.js";
 import * as dm from "./debtmanager.js";
 import * as sp from "./sportly.js";
 import * as hd from "./honeydoeh.js";
@@ -60,6 +61,17 @@ export async function attention() {
         if (n) out.push(item(a.slug, "bad", `${n} server error${n > 1 ? "s" : ""} in the last hour`, `${a.label} · 5xx`));
       }),
     );
+    if (a.error_log) {
+      tasks.push(
+        settle(Promise.resolve().then(() => summarizeErrors(a.error_log, { topN: 1 }))).then((r) => {
+          const n = r.v?.last_hour ?? 0;
+          if (n) {
+            const top = r.v.top[0]?.message;
+            out.push(item(a.slug, "bad", `${n} app error${n > 1 ? "s" : ""} in the last hour`, `${a.label}${top ? ` · ${top}` : " · error log"}`));
+          }
+        }),
+      );
+    }
   }
 
   if (apps.sportly) {

@@ -1,12 +1,14 @@
 import { Link } from "react-router-dom";
 import { useApps } from "../api/hooks";
 import {
+  BarList,
   Empty,
   Hero,
   InsightFrame,
   Note,
   Pill,
   Stats,
+  ago,
   dollars,
   money,
   monthLabel,
@@ -326,6 +328,133 @@ export function Pulse({ app, onRemove }: WidgetProps) {
           <Link to={`/app/${app}`} className="ov-open">
             Open {label(app)} →
           </Link>
+        </div>
+      )}
+    </InsightFrame>
+  );
+}
+
+type Overlap = {
+  honeydoeh_users: number;
+  debtmanager_users: number;
+  both: number;
+  both_scanning_30d: number;
+  owners_excluded: number;
+  receipt_households: { month: string; households: number; receipts: number }[];
+  receipt_households_error: string | null;
+};
+
+/** People in both apps, and households scanning receipts: is a receipt-to-budget bridge worth building? */
+export function OvOverlap({ onRemove }: WidgetProps) {
+  const { data: d, error, loading } = useInsight<Overlap>("ov_overlap", {});
+  const share = d && d.honeydoeh_users ? (d.both / d.honeydoeh_users) * 100 : null;
+  const months = d?.receipt_households ?? [];
+  return (
+    <InsightFrame title="HoneyDoEh × DebtManager" meta="same email in both" loading={loading} error={error} onRemove={onRemove}>
+      {d && (
+        <div className="ins-stack">
+          <Hero
+            value={d.both}
+            label={d.both === 1 ? "person uses both apps" : "people use both apps"}
+            tone={d.both ? "accent" : "muted"}
+          />
+          <Stats
+            items={[
+              { label: "HoneyDoEh", value: d.honeydoeh_users, hint: "active accounts" },
+              { label: "DebtManager", value: d.debtmanager_users, hint: "accounts" },
+              {
+                label: "both + receipts",
+                value: d.both_scanning_30d,
+                hint: "in both apps and saved a scanned receipt in the last 30 days",
+              },
+              { label: "of HoneyDoEh", value: pct(share), hint: "share of HoneyDoEh accounts also in DebtManager" },
+            ]}
+          />
+          {d.receipt_households_error ? (
+            <Note tone="bad">Receipt households unavailable: {d.receipt_households_error}</Note>
+          ) : (
+            <BarList
+              rows={months.map((m) => ({
+                key: m.month,
+                label: monthLabel(m.month),
+                value: m.households,
+                display: `${m.households} household${m.households === 1 ? "" : "s"}`,
+                sub: `${m.receipts} receipt${m.receipts === 1 ? "" : "s"} saved`,
+              }))}
+            />
+          )}
+          <Note>
+            Matched by email inside each database; only counts leave it.
+            {d.owners_excluded ? " Your own accounts are left out." : ""}
+          </Note>
+        </div>
+      )}
+    </InsightFrame>
+  );
+}
+
+type AppErrors = {
+  slug: string;
+  label: string;
+  error?: string;
+  last_hour?: number;
+  last_24h?: number;
+  last_7d?: number;
+  days?: number[];
+  top?: { message: string; count: number; last_at: string }[];
+  top_window?: "24h" | "7d";
+  last_at?: string | null;
+};
+
+/** Errors each app wrote to its own error log: failed jobs, database errors, failed email. */
+export function OvErrors({ onRemove }: WidgetProps) {
+  const { data: d, error, loading } = useInsight<{ apps: AppErrors[] }>("ov_errors", {});
+  const apps = d?.apps ?? [];
+  const day = apps.reduce((n, a) => n + (a.last_24h ?? 0), 0);
+  const hour = apps.reduce((n, a) => n + (a.last_hour ?? 0), 0);
+  const heroTone: Tone = hour ? "bad" : day ? "warn" : "ok";
+  return (
+    <InsightFrame title="App errors" meta="error logs · 7 days" loading={loading} error={error} onRemove={onRemove}>
+      {d && (
+        <div className="ins-stack">
+          <Hero value={day} tone={heroTone} label={`error${day === 1 ? "" : "s"} in the last 24 hours${hour ? ` · ${hour} in the last hour` : ""}`} />
+          <ul className="ins-list">
+            {apps.map((a) => {
+              const tone = a.error ? "bad" : a.last_hour ? "bad" : a.last_24h ? "warn" : "ok";
+              return (
+                <li key={a.slug} className="ins-list__row ov-errors__row">
+                  <Link to={`/app/${a.slug}`} className="ov-item ov-errors__app">
+                    <span className={`led led--${tone}`} />
+                    <span className="ov-errors__body">
+                      <span className="ins-list__title">{a.label}</span>
+                      {a.error ? (
+                        <span className="ins-list__sub ov-item__sub ins-tone--bad">log unreadable: {a.error}</span>
+                      ) : a.top?.length ? (
+                        a.top.map((t) => (
+                          <span key={t.message} className="ins-list__sub ov-item__sub ov-errors__msg" title={t.message}>
+                            ×{t.count} {t.message} · {ago(t.last_at)}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="ins-list__sub ov-item__sub">no errors this week</span>
+                      )}
+                    </span>
+                  </Link>
+                  {!a.error && (
+                    <span className="ins-list__end ov-errors__end">
+                      {a.days && <Sparkline values={a.days} />}
+                      <span className="ov-errors__counts">
+                        <span className={`metric ins-tone--${a.last_hour ? "bad" : "muted"}`} title="last hour">{a.last_hour}</span>
+                        <span className={`metric ins-tone--${a.last_24h ? "warn" : "muted"}`} title="last 24 hours">{a.last_24h}</span>
+                        <span className="metric" title="last 7 days">{a.last_7d}</span>
+                      </span>
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <Note>Counts are 1h · 24h · 7d. Top messages are from the last 24 hours, or the week when the day was quiet.</Note>
         </div>
       )}
     </InsightFrame>

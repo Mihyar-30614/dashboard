@@ -9,7 +9,11 @@
     },
     "health_url": "http://localhost:4003/health",
     "pm2_name": "sportly-backend",
-    "nginx_log": "/var/log/nginx/sportly.access.log"
+    "nginx_log": "/var/log/nginx/sportly.access.log",
+    "error_log": {
+      "dir": "/mnt/storage/apps/Sportly/backend/logs",
+      "prefix": "error"
+    }
   },
   "honeydoeh": {
     "label": "Honey Do Eh",
@@ -21,7 +25,11 @@
     },
     "health_url": "http://localhost:4002/health",
     "pm2_name": "honeydoeh-api",
-    "nginx_log": "/var/log/nginx/honeydoeh.access.log"
+    "nginx_log": "/var/log/nginx/honeydoeh.access.log",
+    "error_log": {
+      "dir": "/mnt/storage/apps/HoneyDoEh/api/src/logs",
+      "prefix": "error"
+    }
   },
   "debtmanager": {
     "label": "DebtManager",
@@ -34,6 +42,10 @@
     "health_url": "http://localhost:4006/health",
     "pm2_name": "debtmanager-api",
     "nginx_log": "/var/log/nginx/debtmanager.access.log",
-    "owner_email": "eng.mihyear@gmail.com"
+    "owner_email": "eng.mihyear@gmail.com",
+    "error_log": {
+      "dir": "/mnt/storage/apps/DebtManager/backend/src/logs",
+      "prefix": "error"
+    }
   }
 }
