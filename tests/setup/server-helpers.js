@@ -8,7 +8,7 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env.test'), override: true
 
 const { dbPool } = await import('../../server/db.js');
 
-/* Every dashboard-owned table in schema.sql except the schema_migrations ledger. */
+/* Every dashboard-owned table in schema.sql. */
 export async function resetDb() {
   await dbPool.query(
     'TRUNCATE users, sessions, invites, dashboard_layouts, metric_samples, sql_widgets, alert_state RESTART IDENTITY CASCADE',

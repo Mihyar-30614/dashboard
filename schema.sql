@@ -84,10 +84,3 @@ CREATE TABLE alert_state (
   status     text NOT NULL,
   changed_at timestamptz NOT NULL DEFAULT now()
 );
-
--- Ledger of applied migrations (kept for compatibility with earlier installs).
-CREATE TABLE schema_migrations (
-  filename   text PRIMARY KEY,
-  applied_at timestamptz NOT NULL DEFAULT now()
-);
-
