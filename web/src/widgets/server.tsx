@@ -128,12 +128,12 @@ export function SrvBans({ onRemove }: WidgetProps) {
       {d && (
         <div className="ins-stack ins-stack--fill">
           <Hero
-            value={d.served_24h ? `${plural(d.served_24h, "page")} got through` : "Bans are holding"}
+            value={d.served_24h ? `${plural(d.served_24h, "request")} got through` : "Bans are holding"}
             tone={d.served_24h ? "bad" : "ok"}
             label={
               d.served_24h
-                ? `served to banned addresses in 24 hours · last ${ago(d.served_last_at)}`
-                : "no page served to a banned address in 24 hours"
+                ? `from banned addresses in 24 hours · last ${ago(d.served_last_at)}`
+                : "no request from a banned address got through in 24 hours"
             }
           />
           <Stats

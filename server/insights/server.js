@@ -230,7 +230,7 @@ export async function attention() {
     if (s.is_new) add("warn", `SSH login from a new address: ${s.ip}`, `${s.users.join(", ")} by ${s.methods.join(", ")}`);
   }
   if (probe.leaks.length) add("bad", "A hidden file was served", `${probe.leaks[0].path} to ${probe.leaks[0].ip}`);
-  if (ban.served_24h) add("warn", `${plural(ban.served_24h, "page")} served to banned addresses`, "last 24 hours");
+  if (ban.served_24h) add("warn", `${plural(ban.served_24h, "request")} from banned addresses got through`, "last 24 hours");
   for (const i of upkeep({ snap }).items) {
     if (i.state === "bad" || i.state === "warn") add(i.state, `${i.label}: ${i.value}`, i.detail);
   }
