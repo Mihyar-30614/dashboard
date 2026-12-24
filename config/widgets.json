@@ -499,5 +499,83 @@
         "default": "30d"
       }
     ]
+  },
+  {
+    "kind": "srv_attention",
+    "label": "Needs attention",
+    "description": "Protections that are off, exposure you didn't approve, unfamiliar logins and overdue upkeep, worst first.",
+    "defaultSize": {
+      "w": 5,
+      "h": 7
+    },
+    "scope": "server",
+    "cross": true,
+    "admin": true,
+    "paramsSchema": []
+  },
+  {
+    "kind": "srv_logins",
+    "label": "SSH logins",
+    "description": "Who got in over SSH, flagging addresses not seen before, with failed attempts against the usual.",
+    "defaultSize": {
+      "w": 7,
+      "h": 7
+    },
+    "scope": "server",
+    "cross": true,
+    "admin": true,
+    "paramsSchema": []
+  },
+  {
+    "kind": "srv_bans",
+    "label": "Bans",
+    "description": "Whether fail2ban's bans hold, how many there are against the usual, and who keeps coming back.",
+    "defaultSize": {
+      "w": 7,
+      "h": 7
+    },
+    "scope": "server",
+    "cross": true,
+    "admin": true,
+    "paramsSchema": []
+  },
+  {
+    "kind": "srv_probes",
+    "label": "Web probing",
+    "description": "What scanners look for on the sites, who they are, and whether a hidden file was ever served.",
+    "defaultSize": {
+      "w": 5,
+      "h": 7
+    },
+    "scope": "server",
+    "cross": true,
+    "admin": true,
+    "paramsSchema": []
+  },
+  {
+    "kind": "srv_exposure",
+    "label": "Exposure",
+    "description": "Ports other machines can reach, checked against the approved list and the firewall rules.",
+    "defaultSize": {
+      "w": 7,
+      "h": 7
+    },
+    "scope": "server",
+    "cross": true,
+    "admin": true,
+    "paramsSchema": []
+  },
+  {
+    "kind": "srv_upkeep",
+    "label": "Upkeep",
+    "description": "Security updates, reboot, certificates, backups and disk space.",
+    "defaultSize": {
+      "w": 5,
+      "h": 7
+    },
+    "scope": "server",
+    "cross": true,
+    "admin": true,
+    "paramsSchema": []
   }
 ]

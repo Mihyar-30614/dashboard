@@ -91,6 +91,24 @@ npm run test:e2e      # Playwright (starts API + Vite automatically)
 
 Tests live under **`tests/`** — `tests/server/`, `tests/web/`, `tests/e2e/`, plus `tests/setup/` and `tests/fixtures/`.
 
+## Server board
+
+`/server` (admins only) reports on the host: firewall, fail2ban, SSH logins, web
+probing, open ports and upkeep. Settings are in `config/server.json`; add a port to
+`expected_ports` to approve it.
+
+- **Logs** — the `security-watch` job reads the fail2ban, auth and nginx access logs
+  every minute into the `security_*` tables (kept one year). The app's user must be in
+  the `adm` group.
+- **Root snapshot** — UFW rules, port owners, certificates and updates need root.
+  `sudo bash scripts/setup-server-watch.sh` installs a systemd timer that writes them to
+  `/var/lib/server-watch/status.json` every 5 minutes. Re-run it after changing
+  `scripts/server-watch.py`; `--remove` uninstalls it.
+- **Emails** — sent for an SSH login from a new public address, a newly open port that
+  isn't approved, UFW or fail2ban stopping, and the snapshot going stale.
+- **Web bans** — sites arrive through cloudflared, so bans are enforced in nginx.
+  `sudo bash scripts/setup-web-bans.sh` installs that; `--remove` undoes it.
+
 ## Useful scripts (root `package.json`)
 
 | Script | Purpose |

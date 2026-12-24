@@ -21,5 +21,5 @@ export function loadApps(p = defaultPath) {
 }
 
 export function validScreens(appsPath = defaultPath) {
-  return new Set(["overview", ...Object.keys(loadApps(appsPath))]);
+  return new Set(["overview", "server", ...Object.keys(loadApps(appsPath))]);
 }

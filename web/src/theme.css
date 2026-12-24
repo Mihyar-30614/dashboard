@@ -1201,3 +1201,9 @@ header button:hover {
   text-align: right;
   font-size: var(--text-sm);
 }
+
+/* Server board: addresses and probed paths have no spaces to wrap at. */
+.srv-ip,
+.srv-break {
+  overflow-wrap: anywhere;
+}

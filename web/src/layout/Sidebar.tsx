@@ -10,6 +10,7 @@ import {
   LogOut,
   Moon,
   Settings,
+  ShieldCheck,
   Sparkles,
   Sun,
   Trophy,
@@ -42,6 +43,9 @@ const PRIMARY: Item[] = [
   { slug: "overview", label: "Overview", Icon: LayoutDashboard, path: "/", end: true },
   { slug: "analytics", label: "Ask DB", Icon: Sparkles, path: "/analytics" },
 ];
+
+/** Shown to admins only; the API refuses everyone else. */
+const SERVER: Item = { slug: "server", label: "Server", Icon: ShieldCheck, path: "/server" };
 
 const STORAGE_KEY = "sidebar:collapsed";
 const NARROW = "(max-width: 900px)";
@@ -180,6 +184,7 @@ export default function Sidebar({
             {PRIMARY.map((it) => (
               <NavItem key={it.slug} item={it} rail={rail} />
             ))}
+            {me.data?.is_admin && <NavItem item={SERVER} rail={rail} />}
           </div>
 
           {appItems.length > 0 && (

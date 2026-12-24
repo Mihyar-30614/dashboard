@@ -11,7 +11,7 @@ const { dbPool } = await import('../../server/db.js');
 /* Every dashboard-owned table in schema.sql. */
 export async function resetDb() {
   await dbPool.query(
-    'TRUNCATE users, sessions, invites, dashboard_layouts, metric_samples, sql_widgets, alert_state RESTART IDENTITY CASCADE',
+    'TRUNCATE users, sessions, invites, dashboard_layouts, metric_samples, sql_widgets, alert_state, security_events, security_counts, security_cursors RESTART IDENTITY CASCADE',
   );
 }
 

@@ -3,7 +3,7 @@ export default function EmptyLayout({
   scope,
 }: {
   onAdd: () => void;
-  scope: "app" | "overview";
+  scope: "app" | "overview" | "server";
 }) {
   return (
     <div
@@ -29,7 +29,7 @@ export default function EmptyLayout({
           color: "var(--muted)",
         }}
       >
-        {scope === "overview" ? "overview layout" : "property layout"} · empty
+        {scope === "app" ? "property layout" : `${scope} layout`} · empty
       </div>
       <h2
         style={{

@@ -24,6 +24,7 @@ import {
 } from "./sportly";
 import { HdPriceCreep, HdSpend, HdTodoFlow } from "./honeydoeh";
 import { OvAttention, OvErrors, OvFleet, OvOverlap, OvWeek, Pulse } from "./overview";
+import { SrvAttention, SrvBans, SrvExposure, SrvLogins, SrvProbes, SrvUpkeep } from "./server";
 import SqlWidget from "./sql";
 
 type WidgetMeta = (typeof widgetsMeta)[number];
@@ -32,7 +33,7 @@ export type WidgetDef = {
   label: string;
   description: string;
   defaultSize: { w: number; h: number };
-  scope: "app" | "overview" | "both";
+  scope: "app" | "overview" | "both" | "server";
   /** Only offered on these apps' boards (and pinned to them on overview). */
   apps?: string[];
   paramsSchema: ParamField[];
@@ -70,6 +71,12 @@ const COMPONENTS: Record<string, FC<any>> = {
   hd_spend: HdSpend,
   hd_price_creep: HdPriceCreep,
   hd_todo_flow: HdTodoFlow,
+  srv_attention: SrvAttention,
+  srv_logins: SrvLogins,
+  srv_bans: SrvBans,
+  srv_probes: SrvProbes,
+  srv_exposure: SrvExposure,
+  srv_upkeep: SrvUpkeep,
   sql: SqlWidget,
 };
 

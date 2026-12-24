@@ -37,6 +37,16 @@ export function defaultBoard(screen, slugs) {
       "o",
     );
   }
+  if (screen === "server") {
+    return place(
+      [
+        [w("srv_attention", undefined, 5, 7), w("srv_logins", undefined, 7, 7)],
+        [w("srv_bans", undefined, 7, 7), w("srv_probes", undefined, 5, 7)],
+        [w("srv_exposure", undefined, 7, 7), w("srv_upkeep", undefined, 5, 7)],
+      ],
+      "v",
+    );
+  }
   if (screen === "sportly") {
     return place(
       [

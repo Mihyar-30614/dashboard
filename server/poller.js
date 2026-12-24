@@ -4,14 +4,18 @@ import { loadApps } from "./config.js";
 import { snapshot as pm2Snapshot } from "./collectors/pm2.js";
 import { checkHealth } from "./collectors/health.js";
 import { handleHealthSample } from "./alerts.js";
+import { runSecurityTick } from "./security/watch.js";
+import { trimSecurity } from "./security/ingest.js";
 
 const TICK_MS = 30_000;
+const SECURITY_INTERVAL_MS = 60_000;
 const TRIM_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const TRIM_INITIAL_DELAY_MS = 5 * 60 * 1000;
 const SAMPLE_RETENTION_DAYS = 90;
 
 let timer;
 let trimJob;
+let securityJob;
 let lastTick = { startedAt: null, ms: null, errors: [] };
 
 async function persistSample(slug, metric, value) {
@@ -59,6 +63,7 @@ async function trimOld() {
   await query(
     `DELETE FROM metric_samples WHERE taken_at < NOW() - INTERVAL '${SAMPLE_RETENTION_DAYS} days'`,
   );
+  await trimSecurity();
 }
 
 export function startPoller() {
@@ -67,15 +72,17 @@ export function startPoller() {
     const tick = await runTick();
     if (tick.errors.length) throw new Error('Metric collection failed');
   }, { immediate: true, unref: false });
+  securityJob = jobs.intervalJob('security-watch', SECURITY_INTERVAL_MS, runSecurityTick, { immediate: true });
   trimJob = jobs.intervalJob('sample-retention', TRIM_INTERVAL_MS, trimOld, {
     initialDelayMs: TRIM_INITIAL_DELAY_MS,
   });
 }
 
 export async function stopPoller() {
-  const active = [timer, trimJob];
+  const active = [timer, trimJob, securityJob];
   timer = null;
   trimJob = null;
+  securityJob = null;
   await Promise.all(active.map(job => job?.stop()));
 }
 

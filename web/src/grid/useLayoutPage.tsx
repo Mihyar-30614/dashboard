@@ -17,7 +17,7 @@ import WidgetErrorBoundary from "./WidgetErrorBoundary";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import { bestFitLayout } from "./layoutMath";
 
-export type LayoutPageScope = "overview" | "app";
+export type LayoutPageScope = "overview" | "app" | "server";
 
 export function sqlDefaultSize(viz?: string): { w: number; h: number } {
   if (viz === "line" || viz === "bar") return { w: 6, h: 4 };
@@ -140,24 +140,24 @@ export function useLayoutPage({
         setPaletteOpen(true);
         return;
       }
-      if (key === "1") {
+      if (key === "1" && paletteScope !== "server") {
         e.preventDefault();
         setPageRange("7d");
         return;
       }
-      if (key === "2") {
+      if (key === "2" && paletteScope !== "server") {
         e.preventDefault();
         setPageRange("30d");
         return;
       }
-      if (key === "3") {
+      if (key === "3" && paletteScope !== "server") {
         e.preventDefault();
         setPageRange("90d");
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [paletteOpen, pendingRemoveId, expanded]);
+  }, [paletteOpen, pendingRemoveId, expanded, paletteScope]);
 
   function scheduleSave(next: GridWidget[]) {
     setSaveState("dirty");
@@ -267,7 +267,9 @@ export function useLayoutPage({
   }
 
   const dynamicPalette: DynamicPaletteItem[] =
-    paletteScope === "overview"
+    paletteScope === "server"
+      ? []
+      : paletteScope === "overview"
       ? (sqlList.data ?? [])
           .filter((w) => {
             const src = (sqlSources.data ?? []).find(
@@ -446,31 +448,34 @@ export function useLayoutPage({
   const toolbar = (
     <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
       <SaveBadge state={saveState} lastSavedAt={lastSavedAt} />
-      <div
-        role="group"
-        aria-label="Time range"
-        style={{ display: "inline-flex", gap: 2 }}
-      >
-        {PAGE_RANGES.map((r) => (
-          <button
-            key={r}
-            type="button"
-            onClick={() => setPageRange(r)}
-            aria-pressed={pageRange === r}
-            title={`Range ${r} (${rangeHints[r]})`}
-            style={{
-              padding: "4px 8px",
-              fontFamily: "var(--font-mono)",
-              fontSize: 10,
-              letterSpacing: "0.1em",
-              textTransform: "uppercase",
-              opacity: pageRange === r ? 1 : 0.5,
-            }}
-          >
-            {r}
-          </button>
-        ))}
-      </div>
+      {/* Server widgets have fixed windows, so the picker would do nothing. */}
+      {paletteScope !== "server" && (
+        <div
+          role="group"
+          aria-label="Time range"
+          style={{ display: "inline-flex", gap: 2 }}
+        >
+          {PAGE_RANGES.map((r) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => setPageRange(r)}
+              aria-pressed={pageRange === r}
+              title={`Range ${r} (${rangeHints[r]})`}
+              style={{
+                padding: "4px 8px",
+                fontFamily: "var(--font-mono)",
+                fontSize: 10,
+                letterSpacing: "0.1em",
+                textTransform: "uppercase",
+                opacity: pageRange === r ? 1 : 0.5,
+              }}
+            >
+              {r}
+            </button>
+          ))}
+        </div>
+      )}
       <button
         ref={editBtnRef}
         type="button"

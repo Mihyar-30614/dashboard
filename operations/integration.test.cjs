@@ -15,7 +15,7 @@ test('Dashboard poller preserves cadence, prevents overlap and cancels retention
     fs.rmSync(directory, { recursive: true, force: true });
   });
   // Run the real poller and runtime with only its external collectors/database replaced.
-  for (const name of ['server/collectors', 'operations']) fs.mkdirSync(path.join(directory, name), { recursive: true });
+  for (const name of ['server/collectors', 'server/security', 'operations']) fs.mkdirSync(path.join(directory, name), { recursive: true });
   fs.writeFileSync(path.join(directory, 'package.json'), '{"type":"module"}');
   fs.copyFileSync(path.resolve(__dirname, '../server/poller.js'), path.join(directory, 'server/poller.js'));
   fs.copyFileSync(path.join(__dirname, 'jobs.cjs'), path.join(directory, 'operations/jobs.cjs'));
@@ -24,8 +24,11 @@ test('Dashboard poller preserves cadence, prevents overlap and cancels retention
   fs.writeFileSync(path.join(directory, 'server/alerts.js'), 'export async function handleHealthSample() {}');
   fs.writeFileSync(path.join(directory, 'server/collectors/pm2.js'), 'export async function snapshot() { return {}; }');
   fs.writeFileSync(path.join(directory, 'server/collectors/health.js'), 'export async function checkHealth() { return {ok:true}; }');
+  fs.writeFileSync(path.join(directory, 'server/security/watch.js'), 'export let ticks=0; export async function runSecurityTick() { ticks += 1; }');
+  fs.writeFileSync(path.join(directory, 'server/security/ingest.js'), 'export async function trimSecurity() {}');
   const poller = await import(pathToFileURL(path.join(directory, 'server/poller.js')).href);
   const { calls } = await import(pathToFileURL(path.join(directory, 'server/db.js')).href);
+  const security = await import(pathToFileURL(path.join(directory, 'server/security/watch.js')).href);
   t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
   poller.startPoller();
   await new Promise(setImmediate);
@@ -37,10 +40,12 @@ test('Dashboard poller preserves cadence, prevents overlap and cancels retention
   await new Promise(setImmediate);
   assert.equal(calls.filter(sql => sql.startsWith('DELETE')).length, 1);
   await poller.stopPoller();
+  assert.equal(security.ticks, 2); // at start, then once more: overlapping runs are skipped
   const before = calls.length;
   t.mock.timers.tick(2 * 86400000);
   await new Promise(setImmediate);
   assert.equal(calls.length, before);
+  assert.equal(security.ticks, 2);
   const status = JSON.parse(fs.readFileSync(path.join(directory, 'state/poller.json')));
   assert.equal(status.failed, false);
 });

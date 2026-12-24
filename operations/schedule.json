@@ -13,6 +13,11 @@
       "name": "sample-retention",
       "maxAgeMs": 93600000,
       "disabledEnv": "POLLER"
+    },
+    {
+      "name": "security-watch",
+      "maxAgeMs": 600000,
+      "disabledEnv": "POLLER"
     }
   ],
   "hostJobs": [

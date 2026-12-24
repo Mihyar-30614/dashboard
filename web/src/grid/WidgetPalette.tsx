@@ -44,6 +44,10 @@ const PALETTE_GROUPS: {
   },
   { label: "Money", kinds: ["sp_wallet_money", "sp_money_flow", "sp_games", "sp_admin_todos"] },
   { label: "Players", kinds: ["sp_funnel", "sp_growth", "sp_retention", "sp_invites"] },
+  {
+    label: "Server security",
+    kinds: ["srv_attention", "srv_logins", "srv_bans", "srv_probes", "srv_exposure", "srv_upkeep"],
+  },
   { label: "Household", kinds: ["hd_spend", "hd_price_creep", "hd_todo_flow"] },
 ];
 
@@ -221,7 +225,7 @@ export default function WidgetPalette({
   returnFocusRef,
 }: {
   open: boolean;
-  scope: "app" | "overview";
+  scope: "app" | "overview" | "server";
   appSlug?: string;
   dynamic?: DynamicPaletteItem[];
   onPick: (kind: string) => void;
@@ -283,8 +287,8 @@ export default function WidgetPalette({
   const staticItems = Object.entries(WIDGETS).filter(
     ([kind, w]) =>
       kind !== "sql" &&
-      (w.scope === scope || w.scope === "both") &&
-      (scope === "overview" || !w.apps || (!!appSlug && w.apps.includes(appSlug))),
+      (w.scope === scope || (w.scope === "both" && scope !== "server")) &&
+      (scope !== "app" || !w.apps || (!!appSlug && w.apps.includes(appSlug))),
   );
   const staticMap = new Map(staticItems);
   const groupedKinds = new Set(PALETTE_GROUPS.flatMap((g) => g.kinds));

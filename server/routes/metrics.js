@@ -14,6 +14,7 @@ import * as hd from "../insights/honeydoeh.js";
 import * as ov from "../insights/overview.js";
 import { overlap } from "../insights/overlap.js";
 import { errors } from "../insights/errors.js";
+import * as srv from "../insights/server.js";
 
 const TTL_MS = 30_000;
 const ERR_TTL_MS = 10_000;
@@ -109,6 +110,13 @@ const KINDS = {
   ov_overlap: () => overlap(),
   ov_errors: () => errors(),
   pulse: ({ pool, appCfg }) => ov.pulse(pool, appCfg),
+
+  srv_attention: () => srv.attention(),
+  srv_logins: () => srv.logins(),
+  srv_bans: () => srv.bans(),
+  srv_probes: () => srv.probes(),
+  srv_exposure: () => srv.exposure(),
+  srv_upkeep: () => srv.upkeep(),
 };
 
 const router = Router();
@@ -117,6 +125,8 @@ router.use(requireAuth);
 router.get("/:kind", async (req, res) => {
   const kind = req.params.kind;
   if (!KINDS[kind]) return res.status(400).json({ error: "unknown_kind" });
+
+  if (KIND_INDEX[kind]?.admin && !req.user.is_admin) return res.status(403).json({ error: "forbidden" });
 
   const cross = !!KIND_INDEX[kind]?.cross;
   const app = cross ? "" : String(req.query.app || "");

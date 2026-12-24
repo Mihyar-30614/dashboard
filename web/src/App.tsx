@@ -4,6 +4,7 @@ import Login from "./auth/Login";
 import Shell from "./layout/Shell";
 import AppPage from "./pages/AppPage";
 import Overview from "./pages/Overview";
+import Server from "./pages/Server";
 import Settings from "./pages/Settings";
 import SqlWidgets from "./pages/SqlWidgets";
 import Analytics from "./pages/Analytics";
@@ -39,6 +40,7 @@ export default function App() {
       >
         <Route index element={<Overview />} />
         <Route path="app/:slug" element={<AppPage />} />
+        <Route path="server" element={<Server />} />
         <Route path="analytics" element={<Analytics />} />
         <Route path="settings" element={<Settings />} />
         <Route path="settings/sql-widgets" element={<SqlWidgets />} />

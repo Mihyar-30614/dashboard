@@ -84,3 +84,40 @@ CREATE TABLE alert_state (
   status     text NOT NULL,
   changed_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- ---------------------------------------------------------------------------
+-- Server security: read from host logs by server/security/ingest.js
+-- ---------------------------------------------------------------------------
+
+-- kind: ssh_login | ban | restore | unban | secret_served | banned_served
+CREATE TABLE security_events (
+  id     bigserial PRIMARY KEY,
+  at     timestamptz NOT NULL,
+  kind   text NOT NULL,
+  ip     text NOT NULL,
+  -- fail2ban jail, SSH user, served path, or request count, depending on kind
+  detail text NOT NULL DEFAULT '',
+  -- SSH auth method
+  method text,
+  notified_at timestamptz
+);
+
+CREATE INDEX idx_security_events_kind ON security_events (kind, at DESC);
+CREATE INDEX idx_security_events_ip ON security_events (ip, at);
+
+-- Daily tallies of high-volume log lines (day is server local time).
+CREATE TABLE security_counts (
+  day   date NOT NULL,
+  kind  text NOT NULL,
+  key   text NOT NULL,
+  count integer NOT NULL,
+  PRIMARY KEY (day, kind, key)
+);
+
+-- How far each log has been read, so every line is counted once.
+CREATE TABLE security_cursors (
+  source text PRIMARY KEY,
+  inode  bigint NOT NULL,
+  pos    bigint NOT NULL,
+  read_at timestamptz NOT NULL DEFAULT now()
+);
