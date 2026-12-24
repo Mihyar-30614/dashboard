@@ -1,0 +1,35 @@
+# Adds the nginx ban to the web jails. The firewall ban (action_) stays, for
+# requests that reach the server without going through Cloudflare.
+# Named zz- so it loads after nginx.local and can override it.
+# Installed by scripts/setup-web-bans.sh.
+
+[nginx-badbots]
+action = %(action_)s
+         nginx-deny[name=%(__name__)s]
+
+[nginx-botsearch]
+action = %(action_)s
+         nginx-deny[name=%(__name__)s]
+
+[nginx-404]
+# Every site writes to access.log; some also write a per-site log. Watching both
+# counted each 404 twice and banned real visitors at half of maxretry.
+logpath = /var/log/nginx/access.log
+action = %(action_)s
+         nginx-deny[name=%(__name__)s]
+
+[nginx-noscript]
+action = %(action_)s
+         nginx-deny[name=%(__name__)s]
+
+[nginx-nohome]
+action = %(action_)s
+         nginx-deny[name=%(__name__)s]
+
+[nginx-http-auth]
+action = %(action_)s
+         nginx-deny[name=%(__name__)s]
+
+[recidive]
+action = %(action_)s
+         nginx-deny[name=%(__name__)s]
