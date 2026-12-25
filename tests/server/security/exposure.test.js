@@ -57,3 +57,8 @@ it('upkeep warns before a certificate lapses and says when it does not know', ()
   expect(state(null, 'updates').state).toBe('muted');
   expect(state(null, 'backup').state).toBe('bad');
 });
+
+it('upkeep shows free and total space for a disk', () => {
+  const { items } = upkeep({ cfg: { disks: ['/'], backup_dir: '/nope' }, snap: { data: null } });
+  expect(items.find((i) => i.key === 'disk:/').detail).toMatch(/^\d+ GB free of \d+ GB$/);
+});

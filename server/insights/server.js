@@ -137,7 +137,8 @@ function diskUse(mount) {
   const s = fs.statfsSync(mount);
   // The same sum df shows: space reserved for root is not available to use.
   const used = s.blocks - s.bfree;
-  return { pct: Math.ceil((used / (used + s.bavail)) * 100), free_gb: Math.round((s.bavail * s.bsize) / 1024 ** 3) };
+  const gb = (blocks) => Math.round((blocks * s.bsize) / 1024 ** 3);
+  return { pct: Math.ceil((used / (used + s.bavail)) * 100), free_gb: gb(s.bavail), total_gb: gb(s.blocks) };
 }
 
 function newestBackup(dir) {
@@ -178,7 +179,7 @@ export function upkeep({ now = Date.now(), cfg = loadServerConfig(), snap = read
   for (const mount of cfg.disks) {
     try {
       const d = diskUse(mount);
-      add(`disk:${mount}`, `Disk ${mount}`, d.pct >= 90 ? "bad" : d.pct >= 85 ? "warn" : "ok", `${d.pct}% used`, `${d.free_gb} GB free`);
+      add(`disk:${mount}`, `Disk ${mount}`, d.pct >= 90 ? "bad" : d.pct >= 85 ? "warn" : "ok", `${d.pct}% used`, `${d.free_gb} GB free of ${d.total_gb} GB`);
     } catch {
       add(`disk:${mount}`, `Disk ${mount}`, "bad", "not mounted");
     }
