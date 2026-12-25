@@ -5,6 +5,7 @@ import { Check, Copy, MailPlus, Trash2 } from "lucide-react";
 import { api } from "../api/client";
 import { useToast } from "../ui/Toast";
 import { useMe } from "../api/hooks";
+import { getHideTestDbs, setHideTestDbs } from "../lib/testDatabases";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import PageHeader from "../ui/PageHeader";
 
@@ -42,6 +43,7 @@ export default function Settings() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["invites"] }),
   });
 
+  const [hideTestDbs, setHideTestDbsState] = useState(getHideTestDbs);
   const [email, setEmail] = useState("");
   const [token, setToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -198,6 +200,39 @@ export default function Settings() {
             </button>
           </div>
         )}
+      </section>
+
+      <section className="panel">
+        <span className="eyebrow">ask db</span>
+        <label
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            marginTop: 8,
+            marginBottom: 0,
+            cursor: "pointer",
+            color: "var(--text)",
+            font: "var(--text-base)/1.4 var(--font-ui)",
+            letterSpacing: "normal",
+            textTransform: "none",
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={hideTestDbs}
+            onChange={(e) => {
+              setHideTestDbs(e.target.checked);
+              setHideTestDbsState(e.target.checked);
+            }}
+            style={{ width: "auto", margin: 0, accentColor: "var(--accent)" }}
+          />
+          Hide test databases
+        </label>
+        <p style={{ margin: "6px 0 0", color: "var(--muted)", fontSize: 13 }}>
+          Leaves databases ending in <code>_test</code>, <code>_dev</code> or{" "}
+          <code>_demo</code> out of the Ask DB picker. Saved in this browser.
+        </p>
       </section>
 
       {user?.is_admin && (

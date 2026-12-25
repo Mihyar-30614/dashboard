@@ -57,7 +57,7 @@ function fromResult(qa: QA, r: QueryResult): QA {
 
 export default function Analytics() {
   const toast = useToast();
-  const { dbs, loadErr: dbErr } = useDbList();
+  const { dbs, loaded: dbsLoaded, loadErr: dbErr } = useDbList();
   const [db, setDb] = useState<string>(
     () => window.localStorage.getItem(DB_KEY) ?? "",
   );
@@ -82,8 +82,9 @@ export default function Analytics() {
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
-    if (!db && dbs.length) setDb(dbs[0]);
-  }, [db, dbs]);
+    // The remembered database may be gone, or hidden by the Settings option.
+    if (dbsLoaded && !dbs.includes(db)) setDb(dbs[0] ?? "");
+  }, [db, dbs, dbsLoaded]);
   useEffect(() => {
     if (db) window.localStorage.setItem(DB_KEY, db);
   }, [db]);
@@ -321,6 +322,7 @@ export default function Analytics() {
         <ScopeBar
           db={db}
           dbs={dbs}
+          dbsLoaded={dbsLoaded}
           onDb={setDb}
           users={users.info}
           subject={users.subject}

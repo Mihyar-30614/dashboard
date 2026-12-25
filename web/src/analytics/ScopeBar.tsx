@@ -15,6 +15,7 @@ function userOptions(users: DbUsers): SelectOption[] {
 export default function ScopeBar({
   db,
   dbs,
+  dbsLoaded,
   onDb,
   users,
   subject,
@@ -24,6 +25,7 @@ export default function ScopeBar({
 }: {
   db: string;
   dbs: string[];
+  dbsLoaded: boolean;
   onDb: (db: string) => void;
   users: DbUsers | null;
   subject: string;
@@ -40,7 +42,7 @@ export default function ScopeBar({
         aria-label="Database"
         value={db}
         options={dbs.map((d) => ({ value: d, label: d }))}
-        placeholder="loading…"
+        placeholder={dbsLoaded ? "no databases" : "loading…"}
         disabled={dbs.length === 0}
         onChange={onDb}
       />
