@@ -13,3 +13,9 @@ afterEach(cleanup);
   unobserve() {}
   disconnect() {}
 };
+
+// jsdom has no layout, so every box measures 0x0 and ChartFill would draw no chart.
+const measure = Element.prototype.getBoundingClientRect;
+Element.prototype.getBoundingClientRect = function (this: Element) {
+  return this.classList.contains("chart-fill") ? new DOMRect(0, 0, 400, 200) : measure.call(this);
+};
