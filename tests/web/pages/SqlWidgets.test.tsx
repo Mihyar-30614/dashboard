@@ -3,6 +3,7 @@ import { forwardRef } from "react";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
+import { pick } from "../../setup/pick";
 import SqlWidgets from "@/pages/SqlWidgets";
 import * as hooks from "@/api/sqlWidgets";
 
@@ -101,7 +102,7 @@ describe("SqlWidgets editor", () => {
     wrap(<SqlWidgets />);
     fireEvent.click(screen.getByText("+ New widget"));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "X" } });
-    fireEvent.change(screen.getByLabelText("Data source"), { target: { value: "sportly" } });
+    pick("Data source", "sportly");
     fireEvent.change(screen.getByLabelText("SQL"), { target: { value: "SELECT 1" } });
 
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
@@ -134,7 +135,7 @@ describe("SqlWidgets editor", () => {
     wrap(<SqlWidgets />);
     fireEvent.click(screen.getByText("+ New widget"));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "X" } });
-    fireEvent.change(screen.getByLabelText("Data source"), { target: { value: "sportly" } });
+    pick("Data source", "sportly");
     fireEvent.change(screen.getByLabelText("SQL"), { target: { value: "SELECT 1; SELECT 2" } });
     fireEvent.click(screen.getByRole("button", { name: /preview/i }));
     await waitFor(() => expect(screen.getByText(/bad_sql/i)).toBeInTheDocument());

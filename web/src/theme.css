@@ -238,7 +238,6 @@ label {
   text-transform: uppercase;
 }
 input,
-select,
 textarea {
   display: block;
   width: 100%;
@@ -253,7 +252,6 @@ textarea {
     box-shadow var(--duration-fast) ease;
 }
 input:focus,
-select:focus,
 textarea:focus {
   outline: none;
   border-color: var(--accent);

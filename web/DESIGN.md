@@ -226,6 +226,13 @@ Instrument chrome throughout: mono labels, LED status, panels as faces.
 - **Focus:** Accent border + 3px accent ring at 18% mix
 - **Error:** Prefer adjacent plain-language message; status colors for severity
 
+### Dropdowns
+- **Use:** `ui/Select.tsx` for every single-choice list; no native `<select>`.
+- **List:** Panel face, md shadow, scrolls past 340px, drawn above drawers and dialogs
+- **Order:** Sorted by label; catch-all choices ("All users") set `pinned` and stay on top
+- **Search:** Shown for lists of more than 5; shorter lists jump by typing
+- **Selected / active:** Accent check and weight 600 / elevated parchment row
+
 ### Navigation
 - **Sidebar:** 232 / 60 width, section labels (Surveys / Analytics / Properties), Lucide icons + text (icon-only when collapsed)
 - **Active:** Accent-tinted treatment; Observatory mark + wordmark when expanded

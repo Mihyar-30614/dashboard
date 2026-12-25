@@ -1,4 +1,5 @@
 import { createContext, useState } from "react";
+import Select from "../ui/Select";
 
 export type ParamField = {
   name: string;
@@ -94,15 +95,15 @@ export function ParamsPopover({
         >
           {f.name}
           {f.type === "enum" ? (
-            <select
+            <Select
+              aria-label={f.name}
               value={String(draft[f.name] ?? "")}
-              onChange={(e) => set(f.name, e.target.value)}
-            >
-              {followsPage(f) && <option value="">page default</option>}
-              {(f.values ?? []).map((v) => (
-                <option key={v} value={v}>{v}</option>
-              ))}
-            </select>
+              options={[
+                ...(followsPage(f) ? [{ value: "", label: "page default", pinned: true }] : []),
+                ...(f.values ?? []).map((v) => ({ value: v, label: v })),
+              ]}
+              onChange={(v) => set(f.name, v)}
+            />
           ) : (
             <input
               type={f.type === "number" ? "number" : "text"}

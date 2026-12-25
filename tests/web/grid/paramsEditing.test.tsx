@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { ParamsEditingContext, ParamsPopover, editableFields } from "@/grid/paramsEditing";
+import { pick } from "../../setup/pick";
 import WidgetFrame from "@/grid/WidgetFrame";
 
 const RANGE_FIELD = {
@@ -28,8 +29,7 @@ describe("ParamsPopover", () => {
         onClose={() => {}}
       />,
     );
-    const select = screen.getByLabelText("range") as HTMLSelectElement;
-    expect(select.value).toBe("7d");
+    expect(screen.getByLabelText("range")).toHaveTextContent("7d");
   });
 
   it("falls back to the schema default for non-range fields", () => {
@@ -41,7 +41,7 @@ describe("ParamsPopover", () => {
         onClose={() => {}}
       />,
     );
-    expect((screen.getByLabelText("chart_type") as HTMLSelectElement).value).toBe("line");
+    expect(screen.getByLabelText("chart_type")).toHaveTextContent("line");
   });
 
   it("shows page default when the stored range is only the schema default", () => {
@@ -53,7 +53,7 @@ describe("ParamsPopover", () => {
         onClose={() => {}}
       />,
     );
-    expect((screen.getByLabelText("range") as HTMLSelectElement).value).toBe("");
+    expect(screen.getByLabelText("range")).toHaveTextContent("page default");
   });
 
   it("shows page default for an unset range", () => {
@@ -65,7 +65,7 @@ describe("ParamsPopover", () => {
         onClose={() => {}}
       />,
     );
-    expect((screen.getByLabelText("range") as HTMLSelectElement).value).toBe("");
+    expect(screen.getByLabelText("range")).toHaveTextContent("page default");
   });
 
   it("applies edited values", () => {
@@ -78,7 +78,7 @@ describe("ParamsPopover", () => {
         onClose={() => {}}
       />,
     );
-    fireEvent.change(screen.getByLabelText("range"), { target: { value: "90d" } });
+    pick("range", "90d");
     fireEvent.change(screen.getByLabelText("key"), { target: { value: "arr" } });
     fireEvent.click(screen.getByText("Apply"));
     expect(onSave).toHaveBeenCalledWith({ range: "90d", rangePinned: true, key: "arr" });
@@ -96,7 +96,7 @@ describe("ParamsPopover range unpinning", () => {
         onClose={() => {}}
       />,
     );
-    fireEvent.change(screen.getByLabelText("range"), { target: { value: "" } });
+    pick("range", "page default");
     fireEvent.click(screen.getByText("Apply"));
     expect(onSave).toHaveBeenCalledWith({});
   });
@@ -129,7 +129,7 @@ describe("WidgetFrame gear", () => {
       </ParamsEditingContext.Provider>,
     );
     fireEvent.click(screen.getByLabelText("Widget settings"));
-    fireEvent.change(screen.getByLabelText("range"), { target: { value: "7d" } });
+    pick("range", "7d");
     fireEvent.click(screen.getByText("Apply"));
     expect(onSave).toHaveBeenCalledWith({ range: "7d", rangePinned: true });
   });

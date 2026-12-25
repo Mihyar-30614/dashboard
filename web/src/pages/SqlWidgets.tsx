@@ -10,6 +10,7 @@ import type { SqlWidget, PreviewResult, SqlVizKind } from "../api/sqlWidgets";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import PageHeader from "../ui/PageHeader";
 import SchemaTree from "../analytics/rail/SchemaTree";
+import Select from "../ui/Select";
 
 export default function SqlWidgets() {
   const list = useSqlWidgets();
@@ -214,10 +215,13 @@ function Editor({
       <input id="sw-desc" value={description} onChange={e => setDescription(e.target.value)} />
 
       <label htmlFor="sw-ds">Data source</label>
-      <select id="sw-ds" value={dataSource} onChange={e => setDataSource(e.target.value)}>
-        <option value="">—</option>
-        {(sources.data ?? []).map(s => <option key={s.name} value={s.name}>{s.name}</option>)}
-      </select>
+      <Select
+        id="sw-ds"
+        value={dataSource}
+        options={(sources.data ?? []).map(s => ({ value: s.name, label: s.name }))}
+        placeholder="Choose a data source…"
+        onChange={setDataSource}
+      />
 
       {dataSource && (
         <details style={{ border: "1px solid var(--border)", borderRadius: "var(--radius)", padding: "6px 10px" }}>
@@ -299,26 +303,32 @@ function PreviewArea({
       </div>
 
       <label htmlFor="sw-viz">Viz</label>
-      <select id="sw-viz" value={viz} onChange={e => setViz(e.target.value as SqlVizKind)}>
-        <option value="number">number</option>
-        <option value="line">line</option>
-        <option value="bar">bar</option>
-        <option value="table">table</option>
-      </select>
+      <Select
+        id="sw-viz"
+        value={viz}
+        options={["number", "line", "bar", "table"].map(v => ({ value: v, label: v }))}
+        onChange={v => setViz(v as SqlVizKind)}
+      />
 
       {(viz === "line" || viz === "bar") && (
         <>
           <label htmlFor="sw-xcol">x column</label>
-          <select id="sw-xcol" value={options.xCol ?? result.columns[0] ?? ""}
-                  onChange={e => setOptions({ ...options, xCol: e.target.value })}>
-            {result.columns.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
+          <Select
+            id="sw-xcol"
+            value={options.xCol ?? result.columns[0] ?? ""}
+            options={result.columns.map(c => ({ value: c, label: c }))}
+            onChange={xCol => setOptions({ ...options, xCol })}
+          />
           <label htmlFor="sw-ycol">y column</label>
-          <select id="sw-ycol" value={options.yCol ?? ""}
-                  onChange={e => setOptions({ ...options, yCol: e.target.value || undefined })}>
-            <option value="">auto (all other columns)</option>
-            {result.columns.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
+          <Select
+            id="sw-ycol"
+            value={options.yCol ?? ""}
+            options={[
+              { value: "", label: "auto (all other columns)", pinned: true },
+              ...result.columns.map(c => ({ value: c, label: c })),
+            ]}
+            onChange={yCol => setOptions({ ...options, yCol: yCol || undefined })}
+          />
         </>
       )}
 

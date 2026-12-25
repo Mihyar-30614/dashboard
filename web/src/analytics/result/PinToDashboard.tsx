@@ -8,6 +8,7 @@ import {
   type PreviewResult,
 } from "../../api/sqlWidgets";
 import type { QA } from "../types";
+import Select from "../../ui/Select";
 
 // Turns an Ask DB answer into a saved SQL widget available in every
 // dashboard palette. Admin-only: widget creation executes arbitrary SQL
@@ -90,15 +91,12 @@ export default function PinToDashboard({
             onChange={(e) => setName(e.target.value)}
             required
           />
-          <select
+          <Select
             aria-label="Data source"
             value={selected}
-            onChange={(e) => setSource(e.target.value)}
-          >
-            {sourceNames.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
+            options={sourceNames.map((s) => ({ value: s, label: s }))}
+            onChange={setSource}
+          />
           <div className="an-action-pop__row">
             <button type="button" onClick={onToggle}>
               Cancel
