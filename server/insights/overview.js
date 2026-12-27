@@ -3,8 +3,7 @@
 import { getAppPool } from "../appPools.js";
 import { loadApps } from "../config.js";
 import { query } from "../db.js";
-import { checkHealth } from "../collectors/health.js";
-import { snapshot as pm2Snapshot } from "../collectors/pm2.js";
+import { processStatus, healthStatus } from "../monitoring.js";
 import { traffic } from "./traffic.js";
 import { summarizeErrors } from "../collectors/errors.js";
 import { dashboards } from "../modules.js";
@@ -14,18 +13,20 @@ const settle = (p) => p.then((v) => ({ v }), (e) => ({ e: e.message || "error" }
 export async function fleet() {
   const apps = Object.values(loadApps());
   const [pm2, { rows: uptime }] = await Promise.all([
-    settle(pm2Snapshot()),
+    settle(processStatus()),
     query(
       `SELECT app_slug, AVG(value)::float8 AS ratio
          FROM metric_samples
-        WHERE metric = 'health_ok' AND taken_at > NOW() - INTERVAL '7 days'
+        WHERE app_slug = ANY($1::text[]) AND metric = 'health_ok'
+          AND taken_at > NOW() - INTERVAL '7 days'
         GROUP BY app_slug`,
+      [apps.map(a => a.slug)],
     ),
   ]);
   const up = Object.fromEntries(uptime.map((r) => [r.app_slug, r.ratio]));
   const rows = await Promise.all(
     apps.map(async (a) => {
-      const [health, http] = await Promise.all([settle(checkHealth(a.health_url)), settle(traffic(a))]);
+      const [health, http] = await Promise.all([settle(healthStatus(a.health_url)), settle(traffic(a))]);
       return {
         slug: a.slug,
         label: a.label,
@@ -51,7 +52,7 @@ export async function attention() {
 
   for (const a of Object.values(apps)) {
     tasks.push(
-      settle(checkHealth(a.health_url)).then((r) => {
+      settle(healthStatus(a.health_url)).then((r) => {
         if (r.e || !r.v.ok) out.push(item(a.slug, "bad", `${a.label} is down`, r.e ?? `http ${r.v.status ?? r.v.error}`));
       }),
       settle(traffic(a)).then((r) => {
@@ -100,6 +101,6 @@ async function collect(apps, name) {
 export async function pulse(pool, appCfg) {
   const hook = dashboards[appCfg.slug]?.metrics.pulse;
   if (hook) return hook(pool, appCfg);
-  const health = await checkHealth(appCfg.health_url);
+  const health = await healthStatus(appCfg.health_url);
   return { slug: appCfg.slug, health };
 }

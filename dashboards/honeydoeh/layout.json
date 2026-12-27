@@ -2,6 +2,7 @@
   "widgets": [
     {
       "kind": "hd_spend",
+      "group": "Household",
       "label": "Spend this month",
       "description": "Shopping spend so far this month against last month and your 3-month average, by category.",
       "defaultSize": {
@@ -15,6 +16,7 @@
     },
     {
       "kind": "hd_price_creep",
+      "group": "Household",
       "label": "Price creep",
       "description": "Items you buy repeatedly, latest price against the first, biggest increases first.",
       "defaultSize": {
@@ -28,6 +30,7 @@
     },
     {
       "kind": "hd_todo_flow",
+      "group": "Household",
       "label": "Todo flow",
       "description": "Todos created vs completed per week, backlog, overdue and time to finish.",
       "defaultSize": {

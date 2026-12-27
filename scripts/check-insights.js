@@ -12,6 +12,7 @@ let failed = 0;
 for (const w of WIDGETS) {
   if (!RUN[w.kind] || !w.kind.startsWith(prefix)) continue;
   for (const slug of w.apps || []) {
+    if (!apps[slug]) continue;
     const params = Object.fromEntries((w.paramsSchema || []).filter((p) => p.default).map((p) => [p.name, p.default]));
     try {
       const out = await RUN[w.kind]({ pool: apps[slug].db ? getAppPool(slug) : null, appCfg: apps[slug], params });

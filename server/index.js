@@ -5,6 +5,7 @@ import dotenv from "dotenv";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, "../.env") });
 
+const { watchConfig } = await import("./reload.js");
 const { buildApp } = await import("./app.js");
 const { startPoller, stopPoller } = await import("./poller.js");
 const { dbPool } = await import("./db.js");
@@ -21,10 +22,12 @@ const server = buildApp().listen(port, host, () => {
   if (process.env.POLLER !== "off") startPoller();
 });
 
+const stopWatching = watchConfig();
 let shuttingDown = false;
 async function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
+  stopWatching();
   const deadline = setTimeout(() => process.exit(1), 10000);
   deadline.unref();
   try {

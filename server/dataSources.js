@@ -10,6 +10,12 @@ const defaultPath = path.resolve(__dirname, '../config/extra_sources.json');
 
 const pools = new Map();
 
+export function retireSourcePool(slug) {
+  const pool = pools.get(slug);
+  pools.delete(slug);
+  if (pool) pool.end().catch(err => console.error("Pool retirement failed", slug, err.message));
+}
+
 export function _resetForTests() {
   pools.clear();
 }

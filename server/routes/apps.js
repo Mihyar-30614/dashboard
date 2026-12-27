@@ -1,8 +1,7 @@
 import { Router } from "express";
 import { loadApps } from "../config.js";
 import { requireAuth } from "../auth/session.js";
-import { snapshot as pm2Snapshot } from "../collectors/pm2.js";
-import { checkHealth } from "../collectors/health.js";
+import { processStatus, healthStatus } from "../monitoring.js";
 import { appsCache } from "../cache.js";
 
 const router = Router();
@@ -15,7 +14,7 @@ async function fetchAppsList() {
   const apps = loadApps();
   let pm2 = {};
   try {
-    pm2 = await pm2Snapshot();
+    pm2 = await processStatus();
   } catch {
     pm2 = {};
   }
@@ -23,7 +22,7 @@ async function fetchAppsList() {
   return Promise.all(
     Object.values(apps).map(async (a) => {
       const pm = pm2[a.pm2_name] || { status: "unknown" };
-      const health = await checkHealth(a.health_url);
+      const health = await healthStatus(a.health_url);
       return {
         slug: a.slug,
         label: a.label,
@@ -39,12 +38,7 @@ async function fetchAppsList() {
 }
 
 router.get("/", async (_req, res) => {
-  const cached = appsCache.get(CACHE_KEY);
-  if (cached) return res.json(cached);
-
-  const out = await fetchAppsList();
-  appsCache.set(CACHE_KEY, out, APPS_TTL_MS);
-  res.json(out);
+  res.json(await appsCache.load(CACHE_KEY, APPS_TTL_MS, fetchAppsList));
 });
 
 export default router;

@@ -1,5 +1,5 @@
 import { Link, Outlet, useLocation } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Menu } from "lucide-react";
 import Sidebar from "./Sidebar";
 import { fleetSummary, useFleet } from "./fleet";
@@ -27,7 +27,7 @@ function sinceLabel(from: number | null, now: Date): string {
 
 export default function Shell() {
   const now = useNow();
-  const fleet = useFleet();
+  const fleet = useFleet(true);
   const loc = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -94,7 +94,7 @@ export default function Shell() {
           </div>
         </header>
         <main className="shell-main">
-          <Outlet />
+          <Suspense fallback={<div role="status">Loading…</div>}><Outlet /></Suspense>
         </main>
       </div>
     </div>

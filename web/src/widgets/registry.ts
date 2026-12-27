@@ -2,10 +2,8 @@ import type { FC } from "react";
 import widgetsMeta from "@config/widgets.json";
 import type { ParamField } from "../grid/paramsEditing";
 import { AppStatus, HealthCard, Pm2Card, TrafficCard, UptimeStrip } from "./metrics";
-import { moduleWidgets } from "./modules";
+import { deferred, moduleWidgets } from "./modules";
 import { OvAttention, OvErrors, OvFleet, OvOverlap, OvWeek, Pulse } from "./overview";
-import { SrvAttention, SrvBans, SrvExposure, SrvLogins, SrvProbes, SrvUpkeep } from "./server";
-import SqlWidget from "./sql";
 
 type WidgetMeta = (typeof widgetsMeta)[number];
 
@@ -16,6 +14,7 @@ export type WidgetDef = {
   scope: "app" | "overview" | "both" | "server";
   /** Only offered on these apps' boards (and pinned to them on overview). */
   apps?: string[];
+  cross?: boolean;
   paramsSchema: ParamField[];
   Component: FC<any>;
 };
@@ -32,13 +31,13 @@ const COMPONENTS: Record<string, FC<any>> = {
   pm2: Pm2Card,
   uptime: UptimeStrip,
   traffic: TrafficCard,
-  srv_attention: SrvAttention,
-  srv_logins: SrvLogins,
-  srv_bans: SrvBans,
-  srv_probes: SrvProbes,
-  srv_exposure: SrvExposure,
-  srv_upkeep: SrvUpkeep,
-  sql: SqlWidget,
+  srv_attention: deferred(async () => (await import("./server")).SrvAttention),
+  srv_logins: deferred(async () => (await import("./server")).SrvLogins),
+  srv_bans: deferred(async () => (await import("./server")).SrvBans),
+  srv_probes: deferred(async () => (await import("./server")).SrvProbes),
+  srv_exposure: deferred(async () => (await import("./server")).SrvExposure),
+  srv_upkeep: deferred(async () => (await import("./server")).SrvUpkeep),
+  sql: deferred(async () => (await import("./sql")).default),
 };
 
 export const catalog = [...widgetsMeta, ...moduleWidgets.map(({ meta, Component }) => {
@@ -52,6 +51,7 @@ export const WIDGETS: Record<string, WidgetDef> = Object.fromEntries(
     w.kind,
     {
       label: w.label,
+      cross: "cross" in w && !!w.cross,
       description: w.description,
       defaultSize: w.defaultSize,
       scope: w.scope as WidgetDef["scope"],

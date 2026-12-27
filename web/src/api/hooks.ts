@@ -3,6 +3,18 @@ import { api } from "./client";
 
 const METRIC_STALE_MS = 25_000;
 const METRIC_REFETCH_MS = 30_000;
+const layouts = import.meta.glob<{ widgets?: { kind: string; refreshSeconds?: number }[] }>(
+  "../../../dashboards/*/layout.json", { eager: true, import: "default" },
+);
+const intervals = new Map(Object.values(layouts).flatMap(layout =>
+  (layout.widgets ?? []).map(w => [w.kind, (w.refreshSeconds ?? 120) * 1000] as const),
+));
+
+export function refreshInterval(kind: string) {
+  if (kind.startsWith("srv_") || kind === "uptime") return 60_000;
+  if (kind === "ov_week") return 120_000;
+  return intervals.get(kind) ?? METRIC_REFETCH_MS;
+}
 
 type AppInfo = {
   slug: string;
@@ -27,35 +39,39 @@ export function useMe() {
 
 export type Host = { id: string; label: string; screen: string; url: string };
 
-export function useServers() {
+export function useServers(poll = false) {
   const me = useMe();
   return useQuery({
     queryKey: ["servers"],
     queryFn: () => api.get<Host[]>("/api/servers"),
     enabled: !!me.data?.is_admin,
-    staleTime: 60_000,
+    staleTime: 55_000,
+    refetchInterval: poll ? 60_000 : false,
   });
 }
 
-export function useApps() {
+export function useApps(poll = false) {
   return useQuery({
     queryKey: ["apps"],
     queryFn: () => api.get<AppInfo[]>("/api/apps"),
     staleTime: METRIC_STALE_MS,
-    refetchInterval: METRIC_REFETCH_MS,
+    refetchInterval: poll ? METRIC_REFETCH_MS : false,
   });
 }
 
 export function useMetric(kind: string, params: Record<string, unknown> = {}) {
-  const qs = new URLSearchParams(params as Record<string, string>).toString();
+  const interval = refreshInterval(kind);
+  const search = new URLSearchParams(params as Record<string, string>);
+  search.sort();
+  const qs = search.toString();
   return useQuery({
     queryKey: ["metric", kind, qs],
     queryFn: () =>
       api.get<{ data?: unknown; error?: string; stale?: boolean }>(
         `/api/metrics/${kind}?${qs}`,
       ),
-    staleTime: METRIC_STALE_MS,
-    refetchInterval: METRIC_REFETCH_MS,
+    staleTime: interval - 5_000,
+    refetchInterval: q => q.state.data?.error || q.state.error ? METRIC_REFETCH_MS : interval,
   });
 }
 

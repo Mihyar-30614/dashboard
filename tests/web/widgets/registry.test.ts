@@ -22,3 +22,17 @@ it("discovers all three existing dashboard component modules", () => {
     expect(WIDGETS[kind].Component).toBeTypeOf("function");
   }
 });
+
+it("resolves the named component for every lazy widget and each separate pulse", async () => {
+  const layouts = import.meta.glob<{ widgets?: { component: string }[] }>("../../../dashboards/*/layout.json", {
+    eager: true, import: "default",
+  });
+  const modules = import.meta.glob<Record<string, unknown>>("../../../dashboards/*/widgets.tsx");
+  for (const [file, layout] of Object.entries(layouts)) {
+    if (!layout.widgets?.length) continue;
+    const components = await modules[file.replace("layout.json", "widgets.tsx")]();
+    for (const { component } of layout.widgets) expect(components[component], component).toBeTypeOf("function");
+  }
+  const pulses = import.meta.glob<Record<string, unknown>>("../../../dashboards/*/pulse.tsx");
+  for (const load of Object.values(pulses)) expect((await load()).PulseBody).toBeTypeOf("function");
+});

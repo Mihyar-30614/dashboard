@@ -4,6 +4,12 @@ import { loadApps } from "./config.js";
 const { Pool } = pg;
 const pools = new Map();
 
+export function retireAppPool(slug) {
+  const pool = pools.get(slug);
+  pools.delete(slug);
+  if (pool) pool.end().catch(err => console.error("Pool retirement failed", slug, err.message));
+}
+
 export function getAppPool(slug) {
   if (pools.has(slug)) return pools.get(slug);
   const apps = loadApps();

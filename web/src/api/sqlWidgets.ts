@@ -31,8 +31,9 @@ export type SqlRunResult = {
 
 export type PreviewResult = SqlRunResult & { inferred_viz: SqlVizKind };
 
-export function useSqlWidgets() {
+export function useSqlWidgets(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["sql-widgets"],
     queryFn: () => api.get<SqlWidget[]>("/api/sql-widgets"),
     staleTime: Infinity,
@@ -48,11 +49,12 @@ export function useSqlWidget(id: number) {
   });
 }
 
-export function useSqlDataSources() {
+export function useSqlDataSources(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["sql-data-sources"],
     queryFn: () => api.get<DataSource[]>("/api/sql-widgets/sources"),
-    staleTime: Infinity,
+    staleTime: 30_000,
   });
 }
 

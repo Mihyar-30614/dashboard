@@ -11,6 +11,8 @@ for file in sorted(root.glob("*/config.json")):
     if slug.startswith("."):
         continue
     config = json.loads(file.read_text())
+    if config.get("enabled", True) is False:
+        continue
     if sys.argv[1] == "nginx" and config.get("nginx_site"):
         site = config["nginx_site"]
         if not re.fullmatch(r"[a-z][a-z0-9_-]*", slug) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", site):

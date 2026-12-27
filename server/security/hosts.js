@@ -13,12 +13,20 @@ export function discoverHosts(directory = path.join(root, "servers")) {
   for (const file of fs.readdirSync(directory).sort()) {
     if (!file.endsWith(".json")) continue;
     const id = file.slice(0, -5);
-    const cfg = JSON.parse(fs.readFileSync(path.join(directory, file), "utf8"));
-    if (!/^[a-z][a-z0-9_]{0,39}$/.test(id) || !Array.isArray(cfg.expected_ports))
+    let cfg;
+    try { cfg = JSON.parse(fs.readFileSync(path.join(directory, file), "utf8")); }
+    catch { throw new Error(`Cannot read server configuration: ${file}`); }
+    if (!/^[a-z][a-z0-9_]{0,39}$/.test(id) || !Array.isArray(cfg?.expected_ports) ||
+        cfg.expected_ports.some(port => !Number.isInteger(port) || port < 1 || port > 65535) ||
+        ("label" in cfg && (typeof cfg.label !== "string" || !cfg.label.trim())))
       throw new Error(`Invalid server config: ${file}`);
     const local = id === "local";
     if (local ? cfg.ssh || !cfg.logs : !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(cfg.ssh ?? ""))
       throw new Error(`Expected an SSH alias for remote hosts only: ${file}`);
+    if (local && (!Array.isArray(cfg.disks) ||
+        ![...cfg.disks, cfg.backup_dir, cfg.snapshot, cfg.logs.web, cfg.logs.auth, cfg.logs.fail2ban]
+          .every(file => typeof file === "string" && file.trim())))
+      throw new Error("Invalid local server paths");
     hosts.set(id, {
       ...cfg, id, label: cfg.label || (local ? "Server" : id),
       screen: local ? "server" : `server:${id}`,

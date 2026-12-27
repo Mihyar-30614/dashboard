@@ -29,3 +29,26 @@ describe('Cache', () => {
     expect(c.get('d')).toBe(4);
   });
 });
+
+it('shares in-flight collection, bypasses cached values on fresh samples and retries failures', async () => {
+  const cache = new Cache();
+  let calls = 0;
+  const read = () => cache.load('x', 5000, () => ++calls);
+  expect(await Promise.all([read(), read(), read()])).toEqual([1, 1, 1]);
+  expect(await read()).toBe(1);
+  expect(await cache.load('x', 5000, () => ++calls, { fresh: true })).toBe(2);
+  await expect(cache.load('y', 5000, () => { throw Error('unavailable'); })).rejects.toThrow('unavailable');
+  expect(await cache.load('y', 5000, () => 3)).toBe(3);
+});
+
+it('does not repopulate after invalidation during collection', async () => {
+  const cache = new Cache();
+  let finish;
+  const wait = new Promise(resolve => { finish = resolve; });
+  const pending = cache.load('x', 5000, () => wait);
+  cache.clear();
+  await cache.load('x', 5000, () => 'current');
+  finish('obsolete');
+  await pending;
+  expect(cache.get('x')).toBe('current');
+});

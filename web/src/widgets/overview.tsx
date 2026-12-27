@@ -225,7 +225,7 @@ type Pulse = { slug: string; health?: { ok: boolean; latency_ms?: number } };
 
 function PulseBody({ p }: { p: Pulse }) {
   const Custom = pulseBodies[p.slug];
-  if (Custom) return <Custom p={p} />;
+  if (!p.health && Custom) return <Custom p={p} />;
   if (!p.health) return <Note>Health unavailable</Note>;
   return <Hero value={p.health.ok ? "Up" : "Down"} tone={p.health.ok ? "ok" : "bad"}
     label={p.health.latency_ms == null ? "Health check" : `${p.health.latency_ms} ms response time`} />;

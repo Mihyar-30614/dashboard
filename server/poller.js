@@ -1,8 +1,7 @@
 import jobs from "../operations/jobs.cjs";
 import { query } from "./db.js";
 import { loadApps } from "./config.js";
-import { snapshot as pm2Snapshot } from "./collectors/pm2.js";
-import { checkHealth } from "./collectors/health.js";
+import { processStatus, healthStatus } from "./monitoring.js";
 import { handleHealthSample } from "./alerts.js";
 import { runSecurityTick } from "./security/watch.js";
 import { trimSecurity } from "./security/ingest.js";
@@ -30,7 +29,7 @@ async function pollApp(app) {
   const errors = [];
 
   await Promise.allSettled([
-    checkHealth(app.health_url)
+    healthStatus(app.health_url, { fresh: true })
       .then(async (h) => {
         await persistSample(app.slug, "health_ok", h.ok ? 1 : 0);
         await handleHealthSample(app, h.ok);
@@ -45,7 +44,7 @@ export async function runTick() {
   const startedAt = Date.now();
   const errors = [];
   try {
-    await pm2Snapshot();
+    await processStatus({ fresh: true });
   } catch (e) {
     errors.push({ k: "pm2", m: e.message });
   }

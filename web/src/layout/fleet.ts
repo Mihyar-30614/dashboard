@@ -32,8 +32,8 @@ function stateOf(a: {
 
 const RANK: Record<FleetState, number> = { unknown: 0, ok: 1, warn: 2, bad: 3 };
 
-export function useFleet() {
-  const q = useApps();
+export function useFleet(poll = false) {
+  const q = useApps(poll);
   const apps: FleetApp[] = (q.data ?? []).map((a) => ({
     slug: a.slug,
     label: a.label,

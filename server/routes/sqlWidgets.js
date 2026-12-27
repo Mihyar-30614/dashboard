@@ -129,29 +129,26 @@ router.get("/:id/run", async (req, res) => {
   if (!Number.isInteger(id)) return res.status(400).json({ error: "bad_id" });
   const range = String(req.query.range || "30d");
   const cacheKey = `sql:${id}:${range}`;
-  const cached = metricsCache.get(cacheKey);
-  if (cached) return res.json(cached);
-
-  const { rows } = await query(
-    `SELECT data_source, sql FROM sql_widgets WHERE id=$1`, [id]
-  );
-  if (!rows[0]) return res.status(404).json({ error: "not_found" });
-
-  try {
-    const pool = getReadOnlyPool(rows[0].data_source);
-    const result = await executeSqlWidget(pool, rows[0].sql, range);
-    const envelope = { data: result };
-    metricsCache.set(cacheKey, envelope, RUN_TTL_MS);
-    console.info(
-      `sql_widget event=run actor=${req.user.email} ds=${rows[0].data_source} id=${id} ` +
-      `rows=${result.rows.length} duration_ms=${result.durationMs}`
+  const ttl = result => !result ? 0 : result.error ? RUN_ERR_TTL_MS : RUN_TTL_MS;
+  const envelope = await metricsCache.load(cacheKey, ttl, async () => {
+    const { rows } = await query(
+      `SELECT data_source, sql FROM sql_widgets WHERE id=$1`, [id]
     );
-    res.json(envelope);
-  } catch (err) {
-    const envelope = { error: safeErrorMessage(err) };
-    metricsCache.set(cacheKey, envelope, RUN_ERR_TTL_MS);
-    res.json(envelope);
-  }
+    if (!rows[0]) return null;
+    try {
+      const pool = getReadOnlyPool(rows[0].data_source);
+      const result = await executeSqlWidget(pool, rows[0].sql, range);
+      console.info(
+        `sql_widget event=run actor=${req.user.email} ds=${rows[0].data_source} id=${id} ` +
+        `rows=${result.rows.length} duration_ms=${result.durationMs}`
+      );
+      return { data: result };
+    } catch (err) {
+      return { error: safeErrorMessage(err) };
+    }
+  });
+  if (!envelope) return res.status(404).json({ error: "not_found" });
+  res.json(envelope);
 });
 
 router.patch("/:id", requireAdmin, async (req, res) => {
@@ -183,6 +180,7 @@ router.patch("/:id", requireAdmin, async (req, res) => {
     [id, merged.name, merged.description, merged.data_source, merged.sql, merged.viz,
      JSON.stringify(merged.options)]
   );
+  metricsCache.invalidatePrefix(`sql:${id}:`);
   res.json({ ...rows[0], id: Number(rows[0].id) });
 });
 
@@ -190,6 +188,7 @@ router.delete("/:id", requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return res.status(400).json({ error: "bad_id" });
   await query(`DELETE FROM sql_widgets WHERE id=$1`, [id]);
+  metricsCache.invalidatePrefix(`sql:${id}:`);
   res.json({ ok: true });
 });
 

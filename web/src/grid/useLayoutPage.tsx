@@ -71,11 +71,12 @@ export function useLayoutPage({
   const layoutQ = useLayout(screen);
   const apps = useApps();
   const save = useSaveLayout(screen);
-  const sqlList = useSqlWidgets();
-  const sqlSources = useSqlDataSources();
   const toast = useToast();
   const [local, setLocal] = useState<GridWidget[]>([]);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const needsSources = paletteOpen && paletteScope !== "server";
+  const sqlList = useSqlWidgets(needsSources);
+  const sqlSources = useSqlDataSources(needsSources);
   const [expanded, setExpanded] = useState<GridWidget | null>(null);
   const [layoutEditing, setLayoutEditing] = useState(false);
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
@@ -306,6 +307,14 @@ export function useLayoutPage({
       return (
         <WidgetFrame title={w.kind} onRemove={() => requestRemove(w.id)}>
           Unknown widget
+        </WidgetFrame>
+      );
+    }
+    if (w.app && apps.data && !apps.data.some(a => a.slug === w.app) &&
+        w.kind !== "sql" && def.scope !== "server" && !def.cross) {
+      return (
+        <WidgetFrame title={def.label} onRemove={() => requestRemove(w.id)}>
+          Monitoring unavailable for {w.app}
         </WidgetFrame>
       );
     }

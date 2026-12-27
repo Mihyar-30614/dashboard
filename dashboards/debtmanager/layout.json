@@ -2,6 +2,7 @@
   "widgets": [
     {
       "kind": "dm_payoff",
+      "group": "Debt & budget",
       "label": "Debt-free date",
       "description": "When you'll be debt-free at your actual 3-month pace, interest still to pay, and where the next dollar should go.",
       "defaultSize": {
@@ -15,6 +16,7 @@
     },
     {
       "kind": "dm_interest",
+      "group": "Debt & budget",
       "label": "Interest burn",
       "description": "What interest costs this month and per day, debt by debt.",
       "defaultSize": {
@@ -28,6 +30,7 @@
     },
     {
       "kind": "dm_paid_vs_charged",
+      "group": "Debt & budget",
       "label": "Paid vs charged",
       "description": "Monthly payments against new charges; flags months you charged more than you paid.",
       "defaultSize": {
@@ -51,6 +54,7 @@
     },
     {
       "kind": "dm_balance_trend",
+      "group": "Debt & budget",
       "label": "Balance trajectory",
       "description": "Total debt over time with new debts labelled and the projected path to zero.",
       "defaultSize": {
@@ -76,6 +80,7 @@
     },
     {
       "kind": "dm_utilization",
+      "group": "Debt & budget",
       "label": "Credit utilization",
       "description": "Each card and line of credit against its limit, with the 10% and 30% marks.",
       "defaultSize": {
@@ -89,6 +94,7 @@
     },
     {
       "kind": "dm_cashflow",
+      "group": "Debt & budget",
       "label": "Income vs spending",
       "description": "Monthly income, living costs and debt payoff, with your savings rate.",
       "defaultSize": {
@@ -112,6 +118,7 @@
     },
     {
       "kind": "dm_category_movers",
+      "group": "Debt & budget",
       "label": "Category movers",
       "description": "This month's spending by category against the same days of the last three months.",
       "defaultSize": {
@@ -125,6 +132,7 @@
     },
     {
       "kind": "dm_bills_due",
+      "group": "Debt & budget",
       "label": "Bills due",
       "description": "Debt payments due soon, with minimums and whether they're already covered.",
       "defaultSize": {

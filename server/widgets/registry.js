@@ -15,6 +15,12 @@ for (const { slug, widgets, metrics, layout } of Object.values(dashboards)) {
     const { kind } = widget;
     if (!/^[a-z][a-z0-9_]*$/.test(kind) || kind in KIND_INDEX || typeof metrics[handler] !== "function" || !component)
       throw new Error(`Invalid or duplicate widget ${slug}/${kind}`);
+    const { refreshSeconds, scope, defaultSize } = widget;
+    if (!["app", "both"].includes(scope) || !widget.label ||
+        !Number.isInteger(defaultSize?.w) || defaultSize.w < 1 || defaultSize.w > 12 ||
+        !Number.isInteger(defaultSize?.h) || defaultSize.h < 1 ||
+        (refreshSeconds !== undefined && (!Number.isInteger(refreshSeconds) || refreshSeconds < 30 || refreshSeconds > 86400)))
+      throw new Error(`Invalid widget settings for ${slug}/${kind}`);
     const meta = { ...widget, apps: [slug], cross: false };
     KIND_INDEX[kind] = meta;
     WIDGETS.push(meta);

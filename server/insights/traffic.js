@@ -1,3 +1,4 @@
+import { Cache } from "../cache.js";
 import { readNew, summarize } from "../collectors/nginx.js";
 
 const WINDOW_MS = 60 * 60_000;
@@ -6,23 +7,28 @@ const REFRESH_MS = 5_000;
 // Per-app rolling hour of parsed access-log entries. Each refresh reads only
 // the bytes appended since the last one.
 const state = new Map();
+const refresh = new Cache();
 
-export function _resetTrafficForTests() {
-  state.clear();
+export function resetTraffic(slug) {
+  refresh.clear();
+  if (slug) state.delete(slug);
+  else state.clear();
 }
 
 export async function trafficWindow(appCfg) {
   if (!appCfg.nginx_log) throw new Error("traffic_not_configured");
+  return refresh.load(appCfg.slug, REFRESH_MS, () => readWindow(appCfg));
+}
+
+async function readWindow(appCfg) {
   const slug = appCfg.slug;
   let s = state.get(slug);
   if (!s) {
-    s = { offset: null, entries: [], until: 0, error: null };
+    s = { offset: null, entries: [], error: null };
     state.set(slug, s);
   }
-  if (s.until > Date.now()) return s;
 
   const r = await readNew(appCfg.nginx_log, { fromOffset: s.offset });
-  s.until = Date.now() + REFRESH_MS;
   if (r.error) {
     s.error = r.error;
     s.offset = null;

@@ -1,10 +1,10 @@
+import SeriesChart from "./SeriesChart";
 import { useParams } from "react-router-dom";
 import {
   Hero,
   InsightFrame,
   Note,
   Pill,
-  SeriesChart,
   Stats,
   ago,
   dayLabel,

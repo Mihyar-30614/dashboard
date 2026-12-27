@@ -1,0 +1,7 @@
+{
+  "layout": [
+    { "id": "status", "kind": "app_status", "x": 0, "y": 0, "w": 8, "h": 2 },
+    { "id": "uptime", "kind": "uptime", "x": 8, "y": 0, "w": 4, "h": 2, "params": { "range": "7d" } },
+    { "id": "traffic", "kind": "traffic", "x": 0, "y": 2, "w": 12, "h": 4 }
+  ]
+}

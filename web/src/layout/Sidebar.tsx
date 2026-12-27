@@ -72,7 +72,7 @@ export default function Sidebar({
   // The drawer always shows labels; only the desktop sidebar collapses.
   const rail = collapsed && !narrow;
   const fleet = useFleet();
-  const servers = useServers();
+  const servers = useServers(true);
   const me = useMe();
 
   const appItems = useMemo(

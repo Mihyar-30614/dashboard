@@ -3,11 +3,10 @@ import { requireAuth } from "../auth/session.js";
 import { getAppPool } from "../appPools.js";
 import { loadApps } from "../config.js";
 import { metricsCache } from "../cache.js";
-import { snapshot as pm2Snapshot } from "../collectors/pm2.js";
-import { checkHealth } from "../collectors/health.js";
+import { observations, processStatus, healthStatus } from "../monitoring.js";
 import { query } from "../db.js";
 import { KIND_INDEX, handlers } from "../widgets/registry.js";
-import { traffic, _resetTrafficForTests } from "../insights/traffic.js";
+import { traffic, resetTraffic } from "../insights/traffic.js";
 import { hosts, withHost } from "../security/hosts.js";
 import { dashboards } from "../modules.js";
 import * as ov from "../insights/overview.js";
@@ -19,8 +18,9 @@ const TTL_MS = 30_000;
 const ERR_TTL_MS = 10_000;
 
 export function _resetForTests() {
-  _resetTrafficForTests();
+  resetTraffic();
   metricsCache.clear();
+  observations.clear();
 }
 
 const settle = (p) => p.then((v) => ({ v }), (e) => ({ e: e.message || "error" }));
@@ -28,8 +28,8 @@ const settle = (p) => p.then((v) => ({ v }), (e) => ({ e: e.message || "error" }
 async function appStatus({ pool, appCfg }) {
   const job = dashboards[appCfg.slug]?.metrics.jobs;
   const [health, pm2, http, jobs] = await Promise.all([
-    settle(checkHealth(appCfg.health_url)),
-    appCfg.pm2_name ? settle(pm2Snapshot().then((all) => all[appCfg.pm2_name] || { status: "unknown" })) : { v: { status: "disabled" } },
+    settle(healthStatus(appCfg.health_url)),
+    appCfg.pm2_name ? settle(processStatus().then((all) => all[appCfg.pm2_name] || { status: "unknown" })) : { v: { status: "disabled" } },
     settle(traffic(appCfg)),
     job ? settle(job(pool)) : Promise.resolve({ v: null }),
   ]);
@@ -42,9 +42,9 @@ async function appStatus({ pool, appCfg }) {
 }
 
 const KINDS = {
-  health: ({ appCfg }) => checkHealth(appCfg.health_url),
+  health: ({ appCfg }) => healthStatus(appCfg.health_url),
   pm2: async ({ appCfg }) =>
-    (await pm2Snapshot())[appCfg.pm2_name] || { status: "unknown" },
+    (await processStatus())[appCfg.pm2_name] || { status: "unknown" },
   traffic: ({ appCfg }) => traffic(appCfg),
   app_status: appStatus,
   uptime: async ({ params, appCfg }) => {
@@ -113,22 +113,18 @@ router.get("/:kind", async (req, res) => {
   const server = KIND_INDEX[kind]?.scope === "server";
   const id = params.server ?? "local";
   if (server && !hosts.has(id)) return res.status(400).json({ error: "unknown_server" });
-  const cacheKey = `${kind}:${app}:${JSON.stringify(params)}`;
-  const cached = metricsCache.get(cacheKey);
-  if (cached) return res.json(cached);
-
-  try {
-    const pool = appCfg?.db ? getAppPool(app) : null;
-    const run = () => KINDS[kind]({ pool, appCfg, params });
-    const data = await (server ? withHost(id, run) : run());
-    const envelope = { data };
-    metricsCache.set(cacheKey, envelope, TTL_MS);
-    res.json(envelope);
-  } catch (err) {
-    const envelope = { error: err.message || "collector_error" };
-    metricsCache.set(cacheKey, envelope, ERR_TTL_MS);
-    res.json(envelope);
-  }
+  const cacheKey = JSON.stringify([kind, app, Object.entries(params).sort(([a], [b]) => a.localeCompare(b))]);
+  const ttl = result => result.error ? ERR_TTL_MS : TTL_MS;
+  const result = await metricsCache.load(cacheKey, ttl, async () => {
+    try {
+      const pool = appCfg?.db ? getAppPool(app) : null;
+      const run = () => KINDS[kind]({ pool, appCfg, params });
+      return { data: await (server ? withHost(id, run) : run()) };
+    } catch (err) {
+      return { error: err.message || "collector_error" };
+    }
+  });
+  res.json(result);
 });
 
 export default router;

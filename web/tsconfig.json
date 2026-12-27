@@ -20,5 +20,5 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "../dashboards/*/widgets.tsx"]
+  "include": ["src", "../dashboards/*/*.tsx"]
 }

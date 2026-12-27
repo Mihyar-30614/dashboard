@@ -11,6 +11,7 @@ import { _resetForTests } from '@server/routes/metrics.js';
 
 let app, agent;
 beforeEach(async () => {
+  vi.restoreAllMocks();
   _resetForTests();
   process.env.DASHBOARD_READER_PASSWORD = 'x';
   await seedAdmin('admin@example.com', 'zX9!muPpetDance#Lurking');
@@ -152,4 +153,16 @@ describe('GET /api/metrics/:kind', () => {
     expect(res.body.data.hours).toBe(2160);
     expect(res.body.data.buckets).toHaveLength(48);
   });
+});
+
+it('reuses live collectors across app list, fleet and widget requests', async () => {
+  pm2.snapshot.mockClear();
+  health.checkHealth.mockClear();
+  nginx.readNew.mockClear();
+  const result = await Promise.all(['/api/apps','/api/metrics/ov_fleet','/api/metrics/health?app=sportly',
+    '/api/metrics/traffic?app=sportly','/api/metrics/pm2?app=sportly'].map(url => agent.get(url)));
+  expect(result[1].body.data.apps).toHaveLength(result[0].body.length);
+  expect(pm2.snapshot).toHaveBeenCalledTimes(1);
+  expect(health.checkHealth).toHaveBeenCalledTimes(result[0].body.length);
+  expect(nginx.readNew.mock.calls.filter(([file]) => file.endsWith('/sportly.access.log'))).toHaveLength(1);
 });

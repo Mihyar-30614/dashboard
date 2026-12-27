@@ -8,7 +8,7 @@ export function dashboardReaderPassword() {
 
 export function loadApps(p) {
   const entries = p ? Object.entries(JSON.parse(fs.readFileSync(p, "utf8")))
-    : Object.values(dashboards).map(({ slug, config }) => [slug, config]);
+    : Object.values(dashboards).filter(m => m.config.enabled !== false).map(({ slug, config }) => [slug, config]);
   return Object.fromEntries(entries.map(([slug, def]) => [
     slug, { ...def, slug, db: def.db && { ...def.db, password: dashboardReaderPassword() } },
   ]));

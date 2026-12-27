@@ -48,7 +48,7 @@ export default defineConfig({
       workbox: {
         // Precache the app shell only. /api/* is live, authenticated data: never cached,
         // and never answered with the shell.
-        globPatterns: ["**/*.{js,css,html,svg,png,ico}"],
+        globPatterns: ["**/*.{css,html,svg,png,ico}", "assets/index-*.js", "assets/workbox-window*.js"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,

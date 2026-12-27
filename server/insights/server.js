@@ -1,7 +1,8 @@
 // Server board: is the host protected, did anyone get in, what needs doing.
 import fs from "node:fs";
 import path from "node:path";
-import { query } from "../security/hosts.js";
+import { query, currentHost } from "../security/hosts.js";
+import { observations } from "../monitoring.js";
 import { loadServerConfig, readSnapshot } from "../security/config.js";
 import { classifyPorts } from "../security/exposure.js";
 import { isPrivateIp } from "../security/parse.js";
@@ -12,7 +13,11 @@ const NEW_LOGIN_DAYS = 7;
 const SETUP = "sudo bash scripts/setup-server-watch.sh";
 
 /** Successful SSH logins per address, newest first. */
-async function loginSources() {
+function loginSources() {
+  return observations.load(`server:${currentHost().id}:loginSources`, 10_000, collectLoginSources);
+}
+
+async function collectLoginSources() {
   const { rows } = await query(
     `SELECT ip, MIN(at) AS first_at, MAX(at) AS last_at, COUNT(*)::int AS logins,
             array_agg(DISTINCT detail) AS users, array_agg(DISTINCT method) AS methods
@@ -55,7 +60,11 @@ export async function logins() {
   };
 }
 
-export async function bans() {
+export function bans() {
+  return observations.load(`server:${currentHost().id}:bans`, 10_000, collectBans);
+}
+
+async function collectBans() {
   const [days, recent, repeat, served, blocked] = await Promise.all([
     query(
       `SELECT to_char(d, 'YYYY-MM-DD') AS day,
@@ -99,7 +108,11 @@ export async function bans() {
   };
 }
 
-export async function probes() {
+export function probes() {
+  return observations.load(`server:${currentHost().id}:probes`, 10_000, collectProbes);
+}
+
+async function collectProbes() {
   const top = (kind, limit) =>
     query(
       `SELECT key, SUM(count)::int AS n FROM security_counts

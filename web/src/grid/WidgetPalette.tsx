@@ -6,6 +6,7 @@ import {
   type RefObject,
 } from "react";
 import { ChevronDown, ChevronRight, X } from "lucide-react";
+import { moduleGroups } from "../widgets/modules";
 import { WIDGETS } from "../widgets/registry";
 
 export type DynamicPaletteItem = {
@@ -29,26 +30,11 @@ const PALETTE_GROUPS: {
 }[] = [
   { label: "Across apps", kinds: ["ov_fleet", "ov_attention", "ov_week", "pulse"] },
   { label: "Status", kinds: ["app_status", "health", "pm2", "uptime", "traffic"] },
-  {
-    label: "Debt & budget",
-    kinds: [
-      "dm_payoff",
-      "dm_interest",
-      "dm_balance_trend",
-      "dm_paid_vs_charged",
-      "dm_utilization",
-      "dm_cashflow",
-      "dm_category_movers",
-      "dm_bills_due",
-    ],
-  },
-  { label: "Money", kinds: ["sp_wallet_money", "sp_money_flow", "sp_games", "sp_admin_todos"] },
-  { label: "Players", kinds: ["sp_funnel", "sp_growth", "sp_retention", "sp_invites"] },
+  ...moduleGroups,
   {
     label: "Server security",
     kinds: ["srv_attention", "srv_logins", "srv_bans", "srv_probes", "srv_exposure", "srv_upkeep"],
   },
-  { label: "Household", kinds: ["hd_spend", "hd_price_creep", "hd_todo_flow"] },
 ];
 
 function PaletteButton({

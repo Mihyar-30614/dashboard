@@ -2,6 +2,7 @@
   "widgets": [
     {
       "kind": "sp_wallet_money",
+      "group": "Money",
       "label": "Wallet money",
       "description": "Money added, withdrawn and still in players' wallets, with a reconciliation check.",
       "defaultSize": {
@@ -15,6 +16,7 @@
     },
     {
       "kind": "sp_money_flow",
+      "group": "Money",
       "label": "Money flow",
       "description": "Weekly top-ups, game fees, host settlements and withdrawals.",
       "defaultSize": {
@@ -39,6 +41,7 @@
     },
     {
       "kind": "sp_funnel",
+      "group": "Players",
       "label": "Activation funnel",
       "description": "Signed up, verified, first game, first paid game, second game.",
       "defaultSize": {
@@ -52,6 +55,7 @@
     },
     {
       "kind": "sp_growth",
+      "group": "Players",
       "label": "Launch curve",
       "description": "Daily signups next to first-time game joins.",
       "defaultSize": {
@@ -76,6 +80,7 @@
     },
     {
       "kind": "sp_retention",
+      "group": "Players",
       "label": "Comeback rate",
       "description": "Share of players who join again, games per player, and who has gone quiet.",
       "defaultSize": {
@@ -89,6 +94,7 @@
     },
     {
       "kind": "sp_invites",
+      "group": "Players",
       "label": "Invite loop",
       "description": "Invites sent and accepted, and the players bringing others in.",
       "defaultSize": {
@@ -102,6 +108,8 @@
     },
     {
       "kind": "sp_games",
+      "group": "Money",
+      "refreshSeconds": 30,
       "label": "Game economics",
       "description": "Recent and upcoming games: spots filled, fees collected, host paid.",
       "defaultSize": {
@@ -115,6 +123,8 @@
     },
     {
       "kind": "sp_admin_todos",
+      "group": "Money",
+      "refreshSeconds": 30,
       "label": "Admin to-dos",
       "description": "Withdrawals, e-Transfers, refunds, support cases and feedback waiting on you.",
       "defaultSize": {

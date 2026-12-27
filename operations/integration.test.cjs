@@ -17,7 +17,9 @@ test('Dashboard poller preserves cadence, prevents overlap and cancels retention
   // Run the real poller and runtime with only its external collectors/database replaced.
   for (const name of ['server/collectors', 'server/security', 'operations']) fs.mkdirSync(path.join(directory, name), { recursive: true });
   fs.writeFileSync(path.join(directory, 'package.json'), '{"type":"module"}');
-  fs.copyFileSync(path.resolve(__dirname, '../server/poller.js'), path.join(directory, 'server/poller.js'));
+  for (const name of ['poller.js', 'monitoring.js', 'cache.js']) {
+    fs.copyFileSync(path.resolve(__dirname, '../server', name), path.join(directory, 'server', name));
+  }
   fs.copyFileSync(path.join(__dirname, 'jobs.cjs'), path.join(directory, 'operations/jobs.cjs'));
   fs.writeFileSync(path.join(directory, 'server/db.js'), 'export const calls=[]; export async function query(sql) { calls.push(sql); return {}; }');
   fs.writeFileSync(path.join(directory, 'server/config.js'), 'export const loadApps=()=>({one:{slug:"one",health_url:"fixture"}});');

@@ -102,7 +102,17 @@ For a basic dashboard create one file, for example `dashboards/inventory/config.
 }
 ```
 
-Restart the API after changing configuration. The directory name becomes the stable
+You can also copy [the starter config](templates/app.json). Its monitoring is
+disabled until you set `enabled` to true. Run `npm run config:check` to validate
+the backend configuration, layout geometry and metric handlers without polling.
+
+The API checks app config files and existing server labels every 15 seconds.
+Invalid edits leave the last working settings active and produce a log message.
+The sidebar refreshes apps every 30 seconds and server names every minute.
+Set `"enabled": false` to suspend app monitoring and hide its SQL source while
+retaining history and saved layouts. Re-enable it using the same slug.
+
+The directory name becomes the stable
 slug for navigation, history, SQL sources and saved layouts. Use lowercase letters,
 digits, hyphens and underscores, starting with a letter. Reserve `overview`,
 `dashboard` and `server`. The default board shows status and uptime. The default
@@ -120,9 +130,7 @@ permissions and site logging is separate from discovery. Preview targets with
 
 A configured database becomes an app SQL source by default. Set `"sql_source": false`
 to opt out. Use a read-only role, with credentials in the environment. Additional
-standalone SQL sources can be defined in `config/extra_sources.json`. The old
-`config/apps.json`, `config/data_sources.json` and `config/server.json` are retained
-for the previous deployment only. This version ignores them.
+standalone SQL sources can be defined in `config/extra_sources.json`.
 
 ### Custom widgets and defaults
 
@@ -131,9 +139,12 @@ authors. The API imports executable code on startup.
 
 - `layout.json` can provide a `layout` array of grid items with unique `id`, `kind`,
   `x`, `y`, `w`, `h` and optional `params` on a 12-column grid. The loader assigns
-  the app automatically. The optional `widgets` array describes custom kinds.
+  the app automatically. See [the traffic board template](templates/layout.json)
+  for an example that uses an app access log. The optional `widgets` array describes custom kinds.
   Give each a globally unique kind, label, description, defaultSize, scope
-  (`app` or `both`), paramsSchema, handler and component. The browser reads this
+  (`app` or `both`), paramsSchema, handler and component. Use `group` to name the
+  palette category and `refreshSeconds` (30–86400) to override the 120-second
+  custom widget default. The browser reads this
   file, so keep credentials and SQL out of it.
 - `metrics.js` exports named handlers receiving `(pool, appCfg, params)`. The pool
   is null for an app without a database. Optional hooks include `jobs(pool)`,
@@ -141,8 +152,16 @@ authors. The API imports executable code on startup.
   `week({ pool, cfg, settle })`. Return arrays from attention and week.
 - `widgets.tsx` exports the named React components. For a custom pulse, export
   `PulseBody` accepting `{ p }` and return the slug in the matching pulse result.
+  Prefer putting this export in `pulse.tsx` to load just the summary on the
+  overview. An export in `widgets.tsx` also works.
 
-Restart the API for backend changes. Rebuild and deploy the web bundle when
+The browser refreshes live app status and traffic every 30 seconds, server
+widgets and uptime every minute, and weekly summaries every two minutes.
+Concurrent requests share collectors. The scheduler takes fresh 30-second
+health samples independently of widget refresh periods.
+
+Restart the API for changes to layouts, executable modules, standalone SQL
+sources, host connections or server membership. Rebuild the web bundle when
 adding or removing custom React components or widget definitions. A config-only
 addition needs no web rebuild after the initial upgrade.
 

@@ -1,0 +1,5 @@
+{
+  "label": "Inventory",
+  "health_url": "https://inventory.example.com/health",
+  "enabled": false
+}

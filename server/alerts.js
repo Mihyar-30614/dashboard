@@ -9,6 +9,10 @@ const failStreaks = new Map();
 // app_slug -> 'up' | 'down', lazily loaded from alert_state
 const statusCache = new Map();
 
+export function resetHealthStreak(slug) {
+  failStreaks.delete(slug);
+}
+
 export function _resetForTests() {
   failStreaks.clear();
   statusCache.clear();
