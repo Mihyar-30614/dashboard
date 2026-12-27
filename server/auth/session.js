@@ -3,9 +3,6 @@ import { query } from '../db.js';
 
 const SLIDING_THRESHOLD_DAYS = 7;
 
-const cache = new Map();
-const CACHE_MS = 60_000;
-
 function cookieName() {
   return process.env.SESSION_COOKIE_NAME || 'ds';
 }
@@ -47,8 +44,6 @@ export async function createSession(userId, userAgent, daysOverride) {
 
 export async function loadSession(id) {
   if (!id) return null;
-  const hit = cache.get(id);
-  if (hit && hit.until > Date.now()) return hit.row;
 
   const { rows } = await query(
     `SELECT s.id, s.user_id, s.created_at, s.expires_at, u.email, u.is_admin
@@ -59,37 +54,24 @@ export async function loadSession(id) {
         AND u.is_active`,
     [id]
   );
-  const row = rows[0] || null;
-  if (row) cache.set(id, { row, until: Date.now() + CACHE_MS });
-  return row;
-}
-
-async function rotateIfStale(id) {
-  const row = await loadSession(id);
-  if (!row) return null;
-  const ageMs = Date.now() - new Date(row.created_at).getTime();
-  if (ageMs < SLIDING_THRESHOLD_DAYS * 86_400_000) return { id };
-  await destroySession(id);
-  return createSession(row.user_id, null);
+  return rows[0] || null;
 }
 
 export async function destroySession(id) {
-  cache.delete(id);
   await query('DELETE FROM sessions WHERE id=$1', [id]);
 }
 
 export function sessionMiddleware() {
   return async (req, res, next) => {
     const name = cookieName();
-    let id = req.cookies?.[name];
-    if (id) {
-      const rotated = await rotateIfStale(id);
-      if (rotated?.id && rotated.id !== id) {
-        id = rotated.id;
-        setSessionCookie(res, rotated.id);
-      }
+    // Recheck the role before every request, including cached server metrics.
+    const session = await loadSession(req.cookies?.[name]);
+    if (session && Date.now() - new Date(session.created_at).getTime() >= SLIDING_THRESHOLD_DAYS * 86_400_000) {
+      await destroySession(session.id);
+      const rotated = await createSession(session.user_id, null);
+      session.id = rotated.id;
+      setSessionCookie(res, rotated.id);
     }
-    const session = await loadSession(id);
     if (session) req.user = { id: session.user_id, email: session.email, is_admin: session.is_admin };
     req.sessionId = session?.id || null;
     next();

@@ -27,8 +27,9 @@ async function fetchAppsList() {
       return {
         slug: a.slug,
         label: a.label,
+        icon: a.icon,
         pm2_name: a.pm2_name,
-        pm2_status: pm.status,
+        pm2_status: a.pm2_name ? pm.status : "disabled",
         pm2_cpu: pm.cpu,
         pm2_mem_bytes: pm.mem_bytes,
         health,

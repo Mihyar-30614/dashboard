@@ -23,7 +23,7 @@ Internal, single-tenant ops instrument for this fleet — not a multi-tenant Saa
 - Local/self-hosted: Vite SPA (`web`, port 4210) + Express API (`server`), dashboard Postgres, read-only `dashboard_reader` on app DBs; optional nginx logs and PM2 on the host.
 - Auth: invite-based accounts, cookie sessions; admins manage invites and SQL widgets.
 - Workflows: compose/save per-user grid layouts; overview + `/app/:slug` boards; time ranges and drilldowns; Ask DB (schema, history, saved, pin-to-dashboard); Settings for access.
-- Config truth lives in repo `config/apps.json`, `config/widgets.json`, `config/data_sources.json` (parent of `web/`).
+- Config truth lives in repo `dashboards/<slug>/config.json`, `config/widgets.json`, `dashboards/<slug>/layout.json` (parent of `web/`).
 
 ## Capabilities and Constraints
 
@@ -43,7 +43,7 @@ Internal, single-tenant ops instrument for this fleet — not a multi-tenant Saa
 
 - Product copy: `web/src/auth/Login.tsx`, `web/index.html` title, `web/src/layout/Sidebar.tsx`.
 - Setup and stack: repo `README.md`.
-- App registry: `config/apps.json`; widget catalog: `config/widgets.json`.
+- App registry: `dashboards/<slug>/config.json`; widget catalog: `config/widgets.json`.
 - Logo/icons: `web/public/icon.svg`, favicon assets.
 - Absences: no external case studies, press, or customer quotes — do not invent them.
 

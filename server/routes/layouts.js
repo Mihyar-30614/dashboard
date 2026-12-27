@@ -23,6 +23,8 @@ function defaultLayout(screen) {
 
 router.get("/:screen", async (req, res) => {
   const screen = req.params.screen;
+  if ((screen === "server" || screen.startsWith("server:")) && !req.user.is_admin)
+    return res.status(403).json({ error: "forbidden" });
   if (!validScreens().has(screen))
     return res.status(400).json({ error: "bad_screen" });
   const { rows } = await query(
@@ -39,6 +41,8 @@ router.get("/:screen", async (req, res) => {
 
 router.put("/:screen", async (req, res) => {
   const screen = req.params.screen;
+  if ((screen === "server" || screen.startsWith("server:")) && !req.user.is_admin)
+    return res.status(403).json({ error: "forbidden" });
   if (!validScreens().has(screen))
     return res.status(400).json({ error: "bad_screen" });
   const reason = validateLayout(req.body?.layout);

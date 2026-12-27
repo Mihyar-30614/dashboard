@@ -106,3 +106,52 @@ export async function jobs(pool) {
   );
   return { label: "notifications stuck", value: r.stuck, last_at: r.last_at, attention: r.stuck };
 }
+
+export async function attention({ pool, cfg, settle, item }) {
+  const out = [];
+  const tasks = [];
+  tasks.push(
+    settle(todoFlow(pool)).then((r) => {
+      if (r.v?.overdue) out.push(item("honeydoeh", "warn", `${r.v.overdue} overdue todo${r.v.overdue > 1 ? "s" : ""}`, "Honey Do Eh"));
+    }),
+    settle(jobs(pool)).then((r) => {
+      if (r.v?.attention) out.push(item("honeydoeh", "bad", `${r.v.attention} notifications stuck sending`, "Honey Do Eh outbox"));
+    }),
+  );
+  await Promise.all(tasks);
+  return out;
+}
+
+export async function week({ pool, cfg, settle }) {
+  const events = [];
+  const tasks = [];
+  tasks.push(
+    settle(
+      pool.query(
+        `SELECT t.title, t.due_at AS at, t.priority
+           FROM todos t JOIN projects p ON p.id = t.project_id
+          WHERE NOT t.completed AND NOT t.archived AND NOT p.archived AND p.deleted_at IS NULL
+            AND t.due_at BETWEEN NOW() AND NOW() + INTERVAL '7 days'`,
+      ),
+    ).then((r) => {
+      for (const t of r.v?.rows ?? []) {
+        events.push({ app: "honeydoeh", kind: "todo", at: t.at, title: t.title, detail: t.priority ? `${t.priority} priority` : null });
+      }
+    }),
+  );
+  await Promise.all(tasks);
+  return events;
+}
+
+export async function pulse(pool, appCfg) {
+  const [s, t, c] = await Promise.all([spend(pool), todoFlow(pool), priceCreep(pool)]);
+  return {
+    slug: "honeydoeh",
+    currency: s.currency,
+    spend_mtd: s.mtd,
+    spend_vs_last: s.mtd - s.last_month_same_day,
+    open_todos: t.open,
+    overdue_todos: t.overdue,
+    top_creep: c.items[0] ? { name: c.items[0].name, change_pct: c.items[0].change_pct } : null,
+  };
+}

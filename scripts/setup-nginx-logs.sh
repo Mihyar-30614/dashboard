@@ -9,12 +9,12 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 BACKUP="/etc/nginx/observatory-backup-$(date +%Y%m%d-%H%M%S)"
-# site config (in sites-enabled) -> log slug the dashboard reads (config/apps.json)
-declare -A SITES=(
-  [sportly.ca.conf]=sportly
-  [honeydoeh.mihyarmas.com.conf]=honeydoeh
-  [debt-manager.mihyarmas.com.conf]=debtmanager
-)
+declare -A SITES=()
+targets="$(python3 -I "$HERE/scripts/dashboard-targets.py" nginx)"
+[[ -n "$targets" ]] || { echo "No sites configured"; exit 0; }
+while read -r site slug; do
+  SITES["$site"]="$slug"
+done <<< "$targets"
 
 mkdir -p "$BACKUP"
 restore() {

@@ -1,0 +1,92 @@
+{
+  "widgets": [
+    {
+      "kind": "hd_spend",
+      "label": "Spend this month",
+      "description": "Shopping spend so far this month against last month and your 3-month average, by category.",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "scope": "app",
+      "paramsSchema": [],
+      "handler": "spend",
+      "component": "HdSpend"
+    },
+    {
+      "kind": "hd_price_creep",
+      "label": "Price creep",
+      "description": "Items you buy repeatedly, latest price against the first, biggest increases first.",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "scope": "app",
+      "paramsSchema": [],
+      "handler": "priceCreep",
+      "component": "HdPriceCreep"
+    },
+    {
+      "kind": "hd_todo_flow",
+      "label": "Todo flow",
+      "description": "Todos created vs completed per week, backlog, overdue and time to finish.",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "scope": "app",
+      "paramsSchema": [],
+      "handler": "todoFlow",
+      "component": "HdTodoFlow"
+    }
+  ],
+  "layout": [
+    {
+      "id": "h1",
+      "kind": "hd_spend",
+      "w": 4,
+      "h": 6,
+      "params": {},
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "h2",
+      "kind": "hd_price_creep",
+      "w": 4,
+      "h": 6,
+      "params": {},
+      "x": 4,
+      "y": 0
+    },
+    {
+      "id": "h3",
+      "kind": "hd_todo_flow",
+      "w": 4,
+      "h": 6,
+      "params": {},
+      "x": 8,
+      "y": 0
+    },
+    {
+      "id": "h4",
+      "kind": "app_status",
+      "w": 8,
+      "h": 2,
+      "params": {},
+      "x": 0,
+      "y": 6
+    },
+    {
+      "id": "h5",
+      "kind": "uptime",
+      "w": 4,
+      "h": 2,
+      "params": {
+        "range": "7d"
+      },
+      "x": 8,
+      "y": 6
+    }
+  ]
+}

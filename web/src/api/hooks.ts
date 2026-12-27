@@ -7,7 +7,8 @@ const METRIC_REFETCH_MS = 30_000;
 type AppInfo = {
   slug: string;
   label: string;
-  pm2_name: string;
+  icon?: string;
+  pm2_name?: string;
   pm2_status: string;
   pm2_cpu?: number;
   pm2_mem_bytes?: number;
@@ -21,6 +22,18 @@ export function useMe() {
       api.get<{ id: number; email: string; is_admin: boolean }>("/api/auth/me"),
     retry: false,
     staleTime: Infinity,
+  });
+}
+
+export type Host = { id: string; label: string; screen: string; url: string };
+
+export function useServers() {
+  const me = useMe();
+  return useQuery({
+    queryKey: ["servers"],
+    queryFn: () => api.get<Host[]>("/api/servers"),
+    enabled: !!me.data?.is_admin,
+    staleTime: 60_000,
   });
 }
 

@@ -1,4 +1,4 @@
-import { generatePlan } from "./payoff.js";
+import { generatePlan } from "../../server/insights/payoff.js";
 
 // DebtManager has more than one account and they use different currencies,
 // so every insight is scoped to the configured owner instead of summed.
@@ -377,4 +377,69 @@ export async function jobs(pool) {
     `SELECT MAX(sent_at) AS last_reminder FROM reminder_log`,
   );
   return { label: "last reminder email", last_at: rows[0].last_reminder, attention: 0 };
+}
+
+export async function attention({ pool, cfg, settle, item }) {
+  const out = [];
+  const tasks = [];
+  tasks.push(
+    settle(billsDue(pool, cfg, { days: "7" })).then((r) => {
+      for (const b of r.v?.bills ?? []) {
+        if (b.covered) continue;
+        const when = b.days_until === 0 ? "today" : b.days_until === 1 ? "tomorrow" : `in ${b.days_until} days`;
+        out.push(item("debtmanager", b.days_until <= 3 ? "bad" : "warn", `${b.name} payment due ${when}`, "Debtmanager bill",
+          { cents: b.min_payment_cents - b.paid_this_cycle_cents, currency: r.v.currency }));
+      }
+    }),
+    settle(paidVsCharged(pool, cfg, { period: "6m" })).then((r) => {
+      const m = r.v?.months.at(-1);
+      // Only meaningful once the month has some activity on both sides.
+      if (m && m.charged_cents > 0 && m.net_cents < 0) {
+        out.push(item("debtmanager", "warn", "Charged more than paid this month", "Debtmanager",
+          { cents: -m.net_cents, currency: r.v.currency }));
+      }
+    }),
+  );
+  await Promise.all(tasks);
+  return out;
+}
+
+export async function week({ pool, cfg, settle }) {
+  const events = [];
+  const tasks = [];
+  tasks.push(
+    settle(billsDue(pool, cfg, { days: "7" })).then((r) => {
+      for (const b of r.v?.bills ?? []) {
+        events.push({
+          app: "debtmanager",
+          kind: "bill",
+          at: `${b.due_date}T12:00:00`,
+          all_day: true,
+          title: `${b.name} payment`,
+          detail: b.covered ? "covered" : "minimum due",
+          amount: { cents: b.min_payment_cents, currency: r.v.currency },
+          done: b.covered,
+        });
+      }
+    }),
+  );
+  await Promise.all(tasks);
+  return events;
+}
+
+export async function pulse(pool, appCfg) {
+  const [p, flows] = await Promise.all([
+    payoff(pool, appCfg),
+    paidVsCharged(pool, appCfg, { period: "6m" }),
+  ]);
+  const m = flows.months.at(-1);
+  return {
+    slug: "debtmanager",
+    currency: p.currency,
+    debt_free_month: p.debt_free_month,
+    on_track: p.on_track,
+    owed_cents: p.total_balance_cents,
+    interest_cents: p.monthly_interest_cents,
+    net_this_month_cents: m?.net_cents ?? 0,
+  };
 }

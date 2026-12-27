@@ -1,3 +1,4 @@
+import { hosts, withHost, query } from '@server/security/hosts.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { buildApp } from '@server/app.js';
@@ -44,4 +45,29 @@ describe('server board', () => {
       ['192.168.2.5', false, true], ['49.1.1.1', true, false], ['47.1.1.1', false, false],
     ]);
   });
+});
+
+it('isolates host events, cached results and layouts, and exposes only safe host metadata', async () => {
+  const id = 'test_' + process.pid;
+  const screen = 'server:' + id;
+  const host = { id, label: 'Remote', screen, url: '/server/' + id, ssh: 'private-alias', snapshot: '/nonexistent' };
+  hosts.set(id, host);
+  try {
+    const agent = await agentFor(true);
+    const list = await agent.get('/api/servers');
+    expect(list.body.find(h => h.id === id)).toEqual({ id, label: 'Remote', screen, url: host.url });
+    expect((await agent.get('/api/metrics/srv_logins?server=unknown')).status).toBe(400);
+    await withHost(id, () => query("INSERT INTO security_events (at, kind, ip) VALUES (now(), 'ssh_login', '10.0.0.5')"));
+    expect((await agent.get('/api/metrics/srv_logins?server=' + id)).body.data.sources).toHaveLength(1);
+    expect((await agent.get('/api/metrics/srv_logins')).body.data.sources).toHaveLength(0);
+    expect((await agent.put('/api/layouts/' + screen).send({ layout: [] })).status).toBe(200);
+    expect((await agent.get('/api/layouts/server')).body.layout).toHaveLength(6);
+    await dbPool.query('UPDATE users SET is_admin = false');
+    for (const url of ['/api/servers', '/api/layouts/' + screen, '/api/metrics/srv_logins?server=' + id])
+      expect((await agent.get(url)).status).toBe(403);
+  } finally {
+    hosts.delete(id);
+    await host.pool?.end();
+    await dbPool.query('DROP SCHEMA IF EXISTS monitor_' + id + ' CASCADE');
+  }
 });

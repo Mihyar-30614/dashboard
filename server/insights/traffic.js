@@ -12,6 +12,7 @@ export function _resetTrafficForTests() {
 }
 
 export async function trafficWindow(appCfg) {
+  if (!appCfg.nginx_log) throw new Error("traffic_not_configured");
   const slug = appCfg.slug;
   let s = state.get(slug);
   if (!s) {

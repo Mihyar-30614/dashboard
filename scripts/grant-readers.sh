@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Provisions the shared read-only role used by the dashboard for app DBs
-# (collectors via config/apps.json and SQL widgets via config/data_sources.json).
+# for monitoring and SQL widgets on the local PostgreSQL cluster.
 # Usage: RO_PASSWORD='...' ./scripts/grant-readers.sh
 # Then set the same password in .env: DASHBOARD_READER_PASSWORD
 # Requires superuser psql access.
@@ -27,7 +27,9 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO dashboard_re
 SQL
 }
 
-run sportly
-run honeydoeh
-run debtapp
+HERE="$(cd "$(dirname "$0")" && pwd)"
+targets="$(python3 -I "$HERE/dashboard-targets.py" postgres)"
+while read -r database; do
+  if [[ -n "$database" ]]; then run "$database"; fi
+done <<< "$targets"
 echo "done"

@@ -1,3 +1,4 @@
+import { useParams } from "react-router-dom";
 import {
   Hero,
   InsightFrame,
@@ -11,6 +12,11 @@ import {
   type Tone,
   type WidgetProps,
 } from "./parts";
+
+function useServerInsight<T>(kind: string) {
+  const { hostId = "local" } = useParams();
+  return useInsight<T>(kind, { server: hostId });
+}
 
 const plural = (n: number, word: string, many = `${word}s`) => `${n.toLocaleString("en-CA")} ${n === 1 ? word : many}`;
 
@@ -28,7 +34,7 @@ type Attention = {
 };
 
 export function SrvAttention({ onRemove }: WidgetProps) {
-  const { data: d, error, loading } = useInsight<Attention>("srv_attention", {});
+  const { data: d, error, loading } = useServerInsight<Attention>("srv_attention");
   return (
     <InsightFrame title="Needs attention" meta="this server" loading={loading} error={error} onRemove={onRemove}>
       {d &&
@@ -71,7 +77,7 @@ type Logins = {
 };
 
 export function SrvLogins({ onRemove }: WidgetProps) {
-  const { data: d, error, loading } = useInsight<Logins>("srv_logins", {});
+  const { data: d, error, loading } = useServerInsight<Logins>("srv_logins");
   return (
     <InsightFrame title="SSH logins" meta="who got in" loading={loading} error={error} onRemove={onRemove}>
       {d && (
@@ -122,7 +128,7 @@ type Bans = {
 };
 
 export function SrvBans({ onRemove }: WidgetProps) {
-  const { data: d, error, loading } = useInsight<Bans>("srv_bans", {});
+  const { data: d, error, loading } = useServerInsight<Bans>("srv_bans");
   return (
     <InsightFrame title="Bans" meta="fail2ban · 14 days" loading={loading} error={error} onRemove={onRemove}>
       {d && (
@@ -187,7 +193,7 @@ const PROBE_LABEL: Record<string, string> = {
 };
 
 export function SrvProbes({ onRemove }: WidgetProps) {
-  const { data: d, error, loading } = useInsight<Probes>("srv_probes", {});
+  const { data: d, error, loading } = useServerInsight<Probes>("srv_probes");
   return (
     <InsightFrame title="Web probing" meta="7 days" loading={loading} error={error} onRemove={onRemove}>
       {d && (
@@ -253,7 +259,7 @@ const REACH: Record<Port["reach"], string> = {
 };
 
 export function SrvExposure({ onRemove }: WidgetProps) {
-  const { data: d, error, loading } = useInsight<Exposure>("srv_exposure", {});
+  const { data: d, error, loading } = useServerInsight<Exposure>("srv_exposure");
   const flagged = d && d.missing === undefined ? d.ports.filter((p) => p.flagged).length : 0;
   return (
     <InsightFrame
@@ -313,7 +319,7 @@ type Upkeep = {
 };
 
 export function SrvUpkeep({ onRemove }: WidgetProps) {
-  const { data: d, error, loading } = useInsight<Upkeep>("srv_upkeep", {});
+  const { data: d, error, loading } = useServerInsight<Upkeep>("srv_upkeep");
   const due = d?.items.filter((i) => i.state === "bad" || i.state === "warn").length ?? 0;
   const unknown = d?.items.filter((i) => i.state === "muted").length ?? 0;
   return (

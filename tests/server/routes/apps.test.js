@@ -1,3 +1,4 @@
+import { loadApps } from '@server/config.js';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import { buildApp } from '@server/app.js';
@@ -25,10 +26,10 @@ beforeEach(async () => {
 });
 
 describe('GET /api/apps', () => {
-  it('returns 3 apps with merged status', async () => {
+  it('returns configured apps with merged status', async () => {
     const res = await agent.get('/api/apps');
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(3);
+    expect(res.body.map(a => a.slug)).toEqual(Object.keys(loadApps()));
     const sportly = res.body.find(a => a.slug === 'sportly');
     expect(sportly.pm2_status).toBe('online');
     expect(sportly.health.ok).toBe(true);

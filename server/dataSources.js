@@ -2,11 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { dashboardReaderPassword } from './config.js';
+import { dashboardReaderPassword, loadApps } from './config.js';
 
 const { Pool } = pg;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const defaultPath = path.resolve(__dirname, '../config/data_sources.json');
+const defaultPath = path.resolve(__dirname, '../config/extra_sources.json');
 
 const pools = new Map();
 
@@ -25,6 +25,13 @@ export function loadDataSources(p = defaultPath) {
   const raw = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : {};
 
   const out = {};
+  if (p === defaultPath) {
+    for (const [slug, app] of Object.entries(loadApps())) {
+      if (app.db && app.sql_source !== false) {
+        out[slug] = { kind: 'app', scope: 'app', app_slug: slug, db_ro: app.db };
+      }
+    }
+  }
 
   if (!raw.dashboard) {
     out.dashboard = {

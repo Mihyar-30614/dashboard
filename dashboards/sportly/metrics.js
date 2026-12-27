@@ -268,3 +268,55 @@ export async function jobs(pool) {
   );
   return { label: "e-Transfers to match", value: r.review, last_at: r.last_at, attention: r.review };
 }
+
+export async function attention({ pool, cfg, settle, item }) {
+  const out = [];
+  const tasks = [];
+  tasks.push(
+    settle(adminTodos(pool)).then((r) => {
+      for (const i of r.v?.items ?? []) {
+        if (i.count) out.push(item("sportly", i.key === "feedback" ? "warn" : "bad", `${i.count} ${i.label.toLowerCase()}`, "Sportly admin"));
+      }
+    }),
+  );
+  await Promise.all(tasks);
+  return out;
+}
+
+export async function week({ pool, cfg, settle }) {
+  const events = [];
+  const tasks = [];
+  tasks.push(
+    settle(
+      pool.query(
+        `SELECT e.title, e.date_time AS at, e.max_participants AS max,
+                (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = e.id)::int AS joined
+           FROM events e
+          WHERE e.cancelled_at IS NULL AND e.date_time BETWEEN NOW() AND NOW() + INTERVAL '7 days'`,
+      ),
+    ).then((r) => {
+      for (const g of r.v?.rows ?? []) {
+        events.push({ app: "sportly", kind: "game", at: g.at, title: g.title, detail: `${g.joined}/${g.max} spots` });
+      }
+    }),
+  );
+  await Promise.all(tasks);
+  return events;
+}
+
+export async function pulse(pool, appCfg) {
+  const [wallet, signups, schedule, ret] = await Promise.all([
+    walletMoney(pool),
+    growth(pool, appCfg, { range: "7d" }),
+    games(pool),
+    retention(pool),
+  ]);
+  const next = schedule.games.find((g) => !g.cancelled && new Date(g.date_time) > new Date());
+  return {
+    slug: "sportly",
+    wallets_cents: wallet.wallets_cents,
+    new_players_7d: signups.signups,
+    comeback_pct: ret.repeat_rate_pct,
+    next_game: next ? { title: next.title, at: next.date_time, joined: next.joined, max: next.max_participants } : null,
+  };
+}

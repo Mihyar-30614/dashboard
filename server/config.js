@@ -1,25 +1,19 @@
 import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-/** Password for the shared `dashboard_reader` role on app databases. */
+import { hosts } from "./security/hosts.js";
+import { dashboards } from "./modules.js";
+
 export function dashboardReaderPassword() {
   return process.env.DASHBOARD_READER_PASSWORD ?? "";
 }
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const defaultPath = path.resolve(__dirname, "../config/apps.json");
-
-export function loadApps(p = defaultPath) {
-  const raw = JSON.parse(fs.readFileSync(p, "utf8"));
-  const password = dashboardReaderPassword();
-  return Object.fromEntries(
-    Object.entries(raw).map(([slug, def]) => [
-      slug,
-      { slug, ...def, db: { ...def.db, password } },
-    ]),
-  );
+export function loadApps(p) {
+  const entries = p ? Object.entries(JSON.parse(fs.readFileSync(p, "utf8")))
+    : Object.values(dashboards).map(({ slug, config }) => [slug, config]);
+  return Object.fromEntries(entries.map(([slug, def]) => [
+    slug, { ...def, slug, db: def.db && { ...def.db, password: dashboardReaderPassword() } },
+  ]));
 }
 
-export function validScreens(appsPath = defaultPath) {
-  return new Set(["overview", "server", ...Object.keys(loadApps(appsPath))]);
+export function validScreens(appsPath) {
+  return new Set(["overview", ...Array.from(hosts.values(), h => h.screen), ...Object.keys(loadApps(appsPath))]);
 }

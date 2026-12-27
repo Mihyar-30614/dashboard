@@ -1,5 +1,5 @@
 // Error-level lines from each app's own winston error log ("error_log" in
-// config/apps.json): how many in the last hour, day and week, and which
+// dashboards/<slug>/config.json): how many in the last hour, day and week, and which
 // messages repeat. These are application errors (failed jobs, database
 // errors, failed email), which nginx's 5xx count does not see.
 //

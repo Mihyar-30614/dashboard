@@ -17,12 +17,12 @@ async function rotated(file) {
     .map((r) => ({ path: path.join(path.dirname(file), r.name), gz: !!r.m[2] }));
 }
 
-async function readFrom(file, pos, gz = false) {
+async function readFrom(file, pos, gz = false, limit = Infinity) {
   if (gz) return unzip(await fs.readFile(file));
   const fh = await fs.open(file);
   try {
     const { size } = await fh.stat();
-    const buf = Buffer.alloc(Math.max(0, size - pos));
+    const buf = Buffer.alloc(Math.min(limit, Math.max(0, size - pos)));
     const { bytesRead } = await fh.read(buf, 0, buf.length, pos);
     return buf.subarray(0, bytesRead);
   } finally {
@@ -36,7 +36,7 @@ const split = (buf) => buf.toString("utf8").split("\n").filter(Boolean);
  * cursor: { inode, pos } from the last read, or null to include all rotated history.
  * Returns { chunks: string[][], cursor } with chunks oldest first.
  */
-export async function readLog(file, cursor) {
+export async function readLog(file, cursor, limit = Infinity) {
   const stat = await fs.stat(file);
   const chunks = [];
   let pos = 0;
@@ -56,9 +56,10 @@ export async function readLog(file, cursor) {
       }
     }
   }
-  const buf = await readFrom(file, pos);
+  const buf = await readFrom(file, pos, false, limit);
   // Leave a half-written last line for the next read.
   const end = buf.lastIndexOf(10) + 1;
+  if (!end && buf.length === limit) throw new Error("log_line_too_long");
   chunks.push(split(buf.subarray(0, end)));
   return { chunks, cursor: { inode: stat.ino, pos: pos + end } };
 }

@@ -45,15 +45,8 @@ export default function Login() {
             .
           </h1>
           <p className="login__lede">
-            A small instrument for keeping three applications honest. Pulls
-            health, traffic, KPIs, and PM2 state — read-only, behind a single
-            login.
+            Monitor app health, traffic, and server activity in one place.
           </p>
-        </div>
-        <div className="login__apps">
-          <span><span className="led led--ok" style={{ marginRight: 8 }} />sportly</span>
-          <span><span className="led led--ok" style={{ marginRight: 8 }} />honeydoeh</span>
-          <span><span className="led led--ok" style={{ marginRight: 8 }} />debtmanager</span>
         </div>
       </div>
 

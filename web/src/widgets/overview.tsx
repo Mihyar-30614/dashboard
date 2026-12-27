@@ -1,3 +1,4 @@
+import { pulseBodies } from "./modules";
 import { Link } from "react-router-dom";
 import { useApps } from "../api/hooks";
 import {
@@ -9,7 +10,6 @@ import {
   Pill,
   Stats,
   ago,
-  dollars,
   money,
   monthLabel,
   pct,
@@ -83,7 +83,7 @@ export function OvFleet({ onRemove }: WidgetProps) {
                   <span className={`metric ins-tone--${a.health.ok ? "ok" : "bad"}`}>{a.health.ok ? "up" : "down"}</span>
                   {a.health.latency_ms != null && <span className="ov-fleet__sub">{a.health.latency_ms}ms</span>}
                 </span>
-                <span role="cell" className={`metric ins-tone--${a.pm2 === "online" ? "ok" : "bad"}`}>{a.pm2}</span>
+                <span role="cell" className={`metric ins-tone--${a.pm2 === "disabled" ? "muted" : a.pm2 === "online" ? "ok" : "bad"}`}>{a.pm2}</span>
                 <span role="cell" className="metric" title={a.http.error}>
                   {a.http.error ? "—" : a.http.per_min}
                 </span>
@@ -221,100 +221,14 @@ export function OvWeek({ onRemove }: WidgetProps) {
   );
 }
 
-type Pulse =
-  | {
-      slug: "sportly";
-      wallets_cents: number;
-      new_players_7d: number;
-      comeback_pct: number | null;
-      next_game: { title: string; at: string; joined: number; max: number } | null;
-    }
-  | {
-      slug: "debtmanager";
-      currency: string;
-      debt_free_month: string | null;
-      on_track: boolean;
-      owed_cents: number;
-      interest_cents: number;
-      net_this_month_cents: number;
-    }
-  | {
-      slug: "honeydoeh";
-      currency: string;
-      spend_mtd: number;
-      spend_vs_last: number;
-      open_todos: number;
-      overdue_todos: number;
-      top_creep: { name: string; change_pct: number } | null;
-    };
+type Pulse = { slug: string; health?: { ok: boolean; latency_ms?: number } };
 
 function PulseBody({ p }: { p: Pulse }) {
-  if (p.slug === "sportly") {
-    const g = p.next_game;
-    return (
-      <>
-        <Hero value={money(p.wallets_cents, "CAD")} label="in players' wallets" tone="accent" />
-        <Stats
-          items={[
-            { label: "new players 7d", value: p.new_players_7d, tone: p.new_players_7d ? "ok" : undefined },
-            { label: "comeback rate", value: pct(p.comeback_pct) },
-          ]}
-        />
-        {g && (
-          <Note>
-            Next game: <strong>{g.title}</strong>, {g.joined}/{g.max} spots ·{" "}
-            {new Date(g.at).toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" })}
-          </Note>
-        )}
-      </>
-    );
-  }
-  if (p.slug === "debtmanager") {
-    return (
-      <>
-        <Hero
-          value={p.debt_free_month ? monthLabel(p.debt_free_month) : p.on_track ? "Debt-free" : "Not on track"}
-          label={p.debt_free_month ? "debt-free" : undefined}
-          tone={p.on_track ? "accent" : "bad"}
-        />
-        <Stats
-          items={[
-            { label: "owed", value: money(p.owed_cents, p.currency) },
-            { label: "interest / mo", value: money(p.interest_cents, p.currency) },
-            {
-              label: `paid down ${new Date().toLocaleDateString("en-CA", { month: "short" })}`,
-              value: money(p.net_this_month_cents, p.currency, { sign: true }),
-              tone: p.net_this_month_cents >= 0 ? "ok" : "bad",
-            },
-          ]}
-        />
-      </>
-    );
-  }
-  return (
-    <>
-      <Hero
-        value={dollars(p.spend_mtd, p.currency)}
-        label={
-          <>
-            spent this month ·{" "}
-            <Pill tone={p.spend_vs_last > 0 ? "bad" : "ok"}>{dollars(p.spend_vs_last, p.currency, { sign: true })} vs last month</Pill>
-          </>
-        }
-      />
-      <Stats
-        items={[
-          { label: "open todos", value: p.open_todos },
-          { label: "overdue", value: p.overdue_todos, tone: p.overdue_todos ? "bad" : "ok" },
-        ]}
-      />
-      {p.top_creep && (
-        <Note>
-          Biggest price rise: <strong>{p.top_creep.name}</strong> +{p.top_creep.change_pct.toFixed(0)}%
-        </Note>
-      )}
-    </>
-  );
+  const Custom = pulseBodies[p.slug];
+  if (Custom) return <Custom p={p} />;
+  if (!p.health) return <Note>Health unavailable</Note>;
+  return <Hero value={p.health.ok ? "Up" : "Down"} tone={p.health.ok ? "ok" : "bad"}
+    label={p.health.latency_ms == null ? "Health check" : `${p.health.latency_ms} ms response time`} />;
 }
 
 export function Pulse({ app, onRemove }: WidgetProps) {

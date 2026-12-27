@@ -1,5 +1,6 @@
 // Turns new host log lines into security_events and security_counts.
-import { dbPool } from "../db.js";
+import { currentHost, securityPool, hosts, withHost } from "./hosts.js";
+import { requestAgent } from "./remote.js";
 import { readLog } from "./logReader.js";
 import { parseAuth, parseFail2ban, parseWeb } from "./parse.js";
 
@@ -49,16 +50,22 @@ async function insertCounts(client, tally) {
 
 /** Read one log from its saved position. The position and the rows commit together. */
 export async function ingestLog(source, file, parse) {
-  const client = await dbPool.connect();
+  const client = await securityPool().connect();
   try {
     await client.query("BEGIN");
     // A dev server may share this database; only one of them may advance a log.
-    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`security:${source}`]);
+    const host = currentHost();
+    // Keep the original local lock during a rolling upgrade.
+    const lock = host.ssh ? `security:${host.id}:${source}` : `security:${source}`;
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [lock]);
     const { rows } = await client.query(
       "SELECT inode::float8 AS inode, pos::float8 AS pos FROM security_cursors WHERE source = $1",
       [source],
     );
-    const { chunks, cursor } = await readLog(file, rows[0] ?? null);
+    const remote = host.ssh;
+    const { chunks, cursor } = remote
+      ? await requestAgent(host, source, rows[0] ?? null)
+      : await readLog(file, rows[0] ?? null);
 
     let spans = new Map();
     if (source === "web" && chunks.some((c) => c.length)) {
@@ -81,7 +88,7 @@ export async function ingestLog(source, file, parse) {
     };
     for (const lines of chunks) {
       for (const line of lines) {
-        const r = parse(line);
+        const r = remote ? line : parse(line);
         if (!r) continue;
         if (r.event) events.push(r.event);
         for (const [kind, key, n] of r.counts ?? []) count(r.at, kind, key, n);
@@ -131,8 +138,12 @@ export async function ingestAll(logs) {
 }
 
 export async function trimSecurity() {
-  await dbPool.query("DELETE FROM security_events WHERE at < now() - INTERVAL '1 year'");
-  await dbPool.query(
+  await Promise.all([...hosts.keys()].map(id => withHost(id, trimHost)));
+}
+
+async function trimHost() {
+  await securityPool().query("DELETE FROM security_events WHERE at < now() - INTERVAL '1 year'");
+  await securityPool().query(
     `DELETE FROM security_counts WHERE day < current_date - 365
         OR (kind = 'probe_path' AND day < current_date - 14)`,
   );

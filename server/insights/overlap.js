@@ -3,7 +3,7 @@
 //
 // Accounts are matched by email, but emails never leave either database: each
 // query returns md5(lower(trim(email))) and only the counts of the intersection
-// leave this module. The owner's own accounts (owner_email in config/apps.json)
+// leave this module. The owner's own accounts (owner_email in dashboards/<slug>/config.json)
 // are left out, so the numbers describe other people.
 import { createHash } from "node:crypto";
 import { getAppPool } from "../appPools.js";

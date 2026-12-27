@@ -1,0 +1,19 @@
+{
+  "label": "Honey Do Eh",
+  "db": {
+    "host": "localhost",
+    "port": 5432,
+    "database": "honeydoeh",
+    "user": "dashboard_reader"
+  },
+  "health_url": "http://localhost:4002/health",
+  "pm2_name": "honeydoeh-api",
+  "nginx_log": "/var/log/nginx/honeydoeh.access.log",
+  "error_log": {
+    "dir": "/mnt/storage/apps/HoneyDoEh/api/src/logs",
+    "prefix": "error"
+  },
+  "order": 2,
+  "icon": "Hammer",
+  "nginx_site": "honeydoeh.mihyarmas.com.conf"
+}

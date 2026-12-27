@@ -6,11 +6,10 @@ import { metricsCache } from "../cache.js";
 import { snapshot as pm2Snapshot } from "../collectors/pm2.js";
 import { checkHealth } from "../collectors/health.js";
 import { query } from "../db.js";
-import { KIND_INDEX } from "../widgets/registry.js";
+import { KIND_INDEX, handlers } from "../widgets/registry.js";
 import { traffic, _resetTrafficForTests } from "../insights/traffic.js";
-import * as dm from "../insights/debtmanager.js";
-import * as sp from "../insights/sportly.js";
-import * as hd from "../insights/honeydoeh.js";
+import { hosts, withHost } from "../security/hosts.js";
+import { dashboards } from "../modules.js";
 import * as ov from "../insights/overview.js";
 import { overlap } from "../insights/overlap.js";
 import { errors } from "../insights/errors.js";
@@ -24,19 +23,13 @@ export function _resetForTests() {
   metricsCache.clear();
 }
 
-const JOBS = {
-  debtmanager: (pool) => dm.jobs(pool),
-  sportly: (pool) => sp.jobs(pool),
-  honeydoeh: (pool) => hd.jobs(pool),
-};
-
 const settle = (p) => p.then((v) => ({ v }), (e) => ({ e: e.message || "error" }));
 
 async function appStatus({ pool, appCfg }) {
-  const job = JOBS[appCfg.slug];
+  const job = dashboards[appCfg.slug]?.metrics.jobs;
   const [health, pm2, http, jobs] = await Promise.all([
     settle(checkHealth(appCfg.health_url)),
-    settle(pm2Snapshot().then((all) => all[appCfg.pm2_name] || { status: "unknown" })),
+    appCfg.pm2_name ? settle(pm2Snapshot().then((all) => all[appCfg.pm2_name] || { status: "unknown" })) : { v: { status: "disabled" } },
     settle(traffic(appCfg)),
     job ? settle(job(pool)) : Promise.resolve({ v: null }),
   ]);
@@ -81,27 +74,7 @@ const KINDS = {
     return { hours, buckets: rows };
   },
 
-  dm_payoff: ({ pool, appCfg }) => dm.payoff(pool, appCfg),
-  dm_interest: ({ pool, appCfg }) => dm.interest(pool, appCfg),
-  dm_paid_vs_charged: ({ pool, appCfg, params }) => dm.paidVsCharged(pool, appCfg, params),
-  dm_balance_trend: ({ pool, appCfg, params }) => dm.balanceTrend(pool, appCfg, params),
-  dm_utilization: ({ pool, appCfg }) => dm.utilization(pool, appCfg),
-  dm_cashflow: ({ pool, appCfg, params }) => dm.cashflow(pool, appCfg, params),
-  dm_category_movers: ({ pool, appCfg }) => dm.categoryMovers(pool, appCfg),
-  dm_bills_due: ({ pool, appCfg, params }) => dm.billsDue(pool, appCfg, params),
-
-  sp_wallet_money: ({ pool, params }) => sp.walletMoney(pool, null, params),
-  sp_money_flow: ({ pool, appCfg, params }) => sp.moneyFlow(pool, appCfg, params),
-  sp_funnel: ({ pool }) => sp.funnel(pool),
-  sp_growth: ({ pool, appCfg, params }) => sp.growth(pool, appCfg, params),
-  sp_retention: ({ pool }) => sp.retention(pool),
-  sp_invites: ({ pool }) => sp.invites(pool),
-  sp_games: ({ pool }) => sp.games(pool),
-  sp_admin_todos: ({ pool }) => sp.adminTodos(pool),
-
-  hd_spend: ({ pool }) => hd.spend(pool),
-  hd_price_creep: ({ pool }) => hd.priceCreep(pool),
-  hd_todo_flow: ({ pool }) => hd.todoFlow(pool),
+  ...handlers,
 
   // Cross-app kinds (widgets.json `cross: true`) take no app.
   ov_fleet: () => ov.fleet(),
@@ -124,26 +97,30 @@ router.use(requireAuth);
 
 router.get("/:kind", async (req, res) => {
   const kind = req.params.kind;
-  if (!KINDS[kind]) return res.status(400).json({ error: "unknown_kind" });
+  if (!Object.hasOwn(KINDS, kind)) return res.status(400).json({ error: "unknown_kind" });
 
   if (KIND_INDEX[kind]?.admin && !req.user.is_admin) return res.status(403).json({ error: "forbidden" });
 
   const cross = !!KIND_INDEX[kind]?.cross;
   const app = cross ? "" : String(req.query.app || "");
   const appCfg = cross ? null : loadApps()[app];
-  if (!cross && !appCfg) return res.status(400).json({ error: "unknown_app" });
+  if (!cross && !appCfg?.slug) return res.status(400).json({ error: "unknown_app" });
   const only = KIND_INDEX[kind]?.apps;
   if (only && !only.includes(app)) return res.status(400).json({ error: "kind_not_for_app" });
 
   const params = { ...req.query };
   delete params.app;
+  const server = KIND_INDEX[kind]?.scope === "server";
+  const id = params.server ?? "local";
+  if (server && !hosts.has(id)) return res.status(400).json({ error: "unknown_server" });
   const cacheKey = `${kind}:${app}:${JSON.stringify(params)}`;
   const cached = metricsCache.get(cacheKey);
   if (cached) return res.json(cached);
 
   try {
-    const pool = cross ? null : getAppPool(app);
-    const data = await KINDS[kind]({ pool, appCfg, params });
+    const pool = appCfg?.db ? getAppPool(app) : null;
+    const run = () => KINDS[kind]({ pool, appCfg, params });
+    const data = await (server ? withHost(id, run) : run());
     const envelope = { data };
     metricsCache.set(cacheKey, envelope, TTL_MS);
     res.json(envelope);

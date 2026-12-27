@@ -197,7 +197,7 @@ export function AppStatus({ app, onRemove }: WidgetProps) {
           </div>
           <div className="ins-status__cell">
             <div>
-              <div className={`metric ins-tone--${d.pm2.status === "online" ? "ok" : "bad"}`}>{d.pm2.status}</div>
+              <div className={`metric ins-tone--${d.pm2.status === "disabled" ? "muted" : d.pm2.status === "online" ? "ok" : "bad"}`}>{d.pm2.status}</div>
               <div className="ins-status__sub">
                 {/* pm2 reports 0/0 when it can't sample the process; that isn't a reading. */}
                 {d.pm2.cpu || d.pm2.mem_bytes

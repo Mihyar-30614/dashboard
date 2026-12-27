@@ -1,7 +1,7 @@
 // Server board: is the host protected, did anyone get in, what needs doing.
 import fs from "node:fs";
 import path from "node:path";
-import { query } from "../db.js";
+import { query } from "../security/hosts.js";
 import { loadServerConfig, readSnapshot } from "../security/config.js";
 import { classifyPorts } from "../security/exposure.js";
 import { isPrivateIp } from "../security/parse.js";
@@ -133,8 +133,7 @@ export async function exposure() {
   };
 }
 
-function diskUse(mount) {
-  const s = fs.statfsSync(mount);
+function diskUse(s) {
   // The same sum df shows: space reserved for root is not available to use.
   const used = s.blocks - s.bfree;
   const gb = (blocks) => Math.round((blocks * s.bsize) / 1024 ** 3);
@@ -168,7 +167,7 @@ export function upkeep({ now = Date.now(), cfg = loadServerConfig(), snap = read
       next.days < 0 ? "expired" : `${plural(next.days, "day")} left`, `${next.name} is next of ${certs.length}`);
   } else add("certs", "Certificates", "muted", "unknown");
 
-  try {
+  if (!cfg.ssh) try {
     const at = newestBackup(cfg.backup_dir);
     const hours = at == null ? null : Math.floor((now - at) / 3_600_000);
     add("backup", "Dashboard backup", hours == null || hours > 30 ? "bad" : "ok", hours == null ? "none found" : hours < 1 ? "under 1h old" : `${hours}h old`, "local copy only");
@@ -176,9 +175,10 @@ export function upkeep({ now = Date.now(), cfg = loadServerConfig(), snap = read
     add("backup", "Dashboard backup", "bad", "folder unreadable");
   }
 
-  for (const mount of cfg.disks) {
+  const disks = snap.data?.disks ?? {};
+  for (const mount of cfg.ssh ? Object.keys(disks) : cfg.disks) {
     try {
-      const d = diskUse(mount);
+      const d = diskUse(cfg.ssh ? disks[mount] : fs.statfsSync(mount));
       add(`disk:${mount}`, `Disk ${mount}`, d.pct >= 90 ? "bad" : d.pct >= 85 ? "warn" : "ok", `${d.pct}% used`, `${d.free_gb} GB free of ${d.total_gb} GB`);
     } catch {
       add(`disk:${mount}`, `Disk ${mount}`, "bad", "not mounted");

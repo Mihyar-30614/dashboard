@@ -29,6 +29,8 @@ async function shutdown() {
   deadline.unref();
   try {
     await Promise.all([new Promise(resolve => server.close(resolve)), stopPoller()]);
+    const { hosts } = await import("./security/hosts.js");
+    await Promise.all([...hosts.values()].map(h => h.pool?.end()));
     await dbPool.end();
     clearTimeout(deadline);
     process.exit(0);

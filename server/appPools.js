@@ -9,6 +9,7 @@ export function getAppPool(slug) {
   const apps = loadApps();
   const cfg = apps[slug];
   if (!cfg) throw new Error(`unknown_app: ${slug}`);
+  if (!cfg.db) throw new Error("database_not_configured");
   const pool = new Pool({
     ...cfg.db,
     max: 5,

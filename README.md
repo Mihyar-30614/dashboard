@@ -15,9 +15,9 @@ Self-hosted operations dashboard that aggregates metrics from monitored applicat
 - **`server/`** — HTTP API, poller background job, collectors (Postgres KPIs/users/activity, health checks, nginx, PM2).
 - **`web/`** — SPA source; **`web/dist`** is the default Vite output (gitignored built assets).
 - **`web-prod/`** — Assets the production server serves; populate from your build output (typically copy or rsync **`web/dist`** → **`web-prod/`**). Directory is gitignored.
-- **`config/apps.json`** — Per-app labels, DB connection info, metric SQL snippets, HTTP health URLs, PM2 names, nginx log paths.
-- **`config/widgets.json`** — Shared widget catalog (kinds, sizes, scopes); used by server validation and the web registry.
-- **`config/data_sources.json`** — Read-only Postgres roles used by SQL widgets (passwords separate — see Configuration).
+- **`dashboards/<slug>/`** — Application configuration and optional metrics, widgets and layout.
+- **`config/widgets.json`** — Shared widget catalog.
+- **`servers/`** — Local and remote monitoring configuration.
 - **`tests/`** — All tests: `tests/server/` (API Vitest), `tests/web/` (component Vitest), `tests/e2e/` (Playwright), `tests/setup/` (shared fixtures), `tests/fixtures/` (sample data).
 
 ## Prerequisites
@@ -72,7 +72,7 @@ PM2 is optional; if you use it, keep an `ecosystem.config.cjs` locally (this fil
 
 ## Configuration notes
 
-- **`DASHBOARD_READER_PASSWORD`** — Password for the shared `dashboard_reader` role on app databases (`config/apps.json` monitoring + `config/data_sources.json` SQL widgets). Set this to the same value used in `scripts/grant-readers.sh`.
+- **`DASHBOARD_READER_PASSWORD`** — Password for the shared `dashboard_reader` role on app databases for monitoring and SQL widgets. Set this to the same value used in `scripts/grant-readers.sh`.
 - **`POLLER=off`** — Skips starting the background poller (useful for tests or API-only runs).
 
 - **`scripts/`** — `seed-admin.js`, shell helpers (`backup.sh`, `grant-readers.sh`).
@@ -91,10 +91,103 @@ npm run test:e2e      # Playwright (starts API + Vite automatically)
 
 Tests live under **`tests/`** — `tests/server/`, `tests/web/`, `tests/e2e/`, plus `tests/setup/` and `tests/fixtures/`.
 
+## Add an application
+
+For a basic dashboard create one file, for example `dashboards/inventory/config.json`.
+
+```json
+{
+  "label": "Inventory",
+  "health_url": "https://inventory.example.com/health"
+}
+```
+
+Restart the API after changing configuration. The directory name becomes the stable
+slug for navigation, history, SQL sources and saved layouts. Use lowercase letters,
+digits, hyphens and underscores, starting with a letter. Reserve `overview`,
+`dashboard` and `server`. The default board shows status and uptime. The default
+overview adds a pulse card and wraps after every third card. Existing saved
+layouts take precedence, so add a pulse manually on a customized overview.
+
+Optional settings in the same file include `order`, `icon` (Trophy, Hammer, Wallet,
+Box, Sparkles or LayoutDashboard), `pm2_name`, `nginx_log`, `nginx_site`, `error_log`
+and `db`. See [Sportly](dashboards/sportly/config.json). PM2 and log paths refer to
+the dashboard machine. A reachable health URL can be remote. The Nginx helper
+expects a site filename and `/var/log/nginx/<slug>.access.log`. The reader helper
+targets local PostgreSQL on port 5432 and the `dashboard_reader` role. Provisioning
+permissions and site logging is separate from discovery. Preview targets with
+`python3 scripts/dashboard-targets.py postgres` or `python3 scripts/dashboard-targets.py nginx`.
+
+A configured database becomes an app SQL source by default. Set `"sql_source": false`
+to opt out. Use a read-only role, with credentials in the environment. Additional
+standalone SQL sources can be defined in `config/extra_sources.json`. The old
+`config/apps.json`, `config/data_sources.json` and `config/server.json` are retained
+for the previous deployment only. This version ignores them.
+
+### Custom widgets and defaults
+
+Keep optional files beside the app's config. Only install modules from trusted
+authors. The API imports executable code on startup.
+
+- `layout.json` can provide a `layout` array of grid items with unique `id`, `kind`,
+  `x`, `y`, `w`, `h` and optional `params` on a 12-column grid. The loader assigns
+  the app automatically. The optional `widgets` array describes custom kinds.
+  Give each a globally unique kind, label, description, defaultSize, scope
+  (`app` or `both`), paramsSchema, handler and component. The browser reads this
+  file, so keep credentials and SQL out of it.
+- `metrics.js` exports named handlers receiving `(pool, appCfg, params)`. The pool
+  is null for an app without a database. Optional hooks include `jobs(pool)`,
+  `pulse(pool, appCfg)`, `attention({ pool, cfg, settle, item })` and
+  `week({ pool, cfg, settle })`. Return arrays from attention and week.
+- `widgets.tsx` exports the named React components. For a custom pulse, export
+  `PulseBody` accepting `{ p }` and return the slug in the matching pulse result.
+
+Restart the API for backend changes. Rebuild and deploy the web bundle when
+adding or removing custom React components or widget definitions. A config-only
+addition needs no web rebuild after the initial upgrade.
+
+## Add a monitored server
+
+The local board keeps its `/server` URL, saved layout and public-schema history.
+For a remote board, create `servers/staging.json` on the dashboard machine.
+
+```json
+{
+  "label": "Staging",
+  "ssh": "dashboard-staging",
+  "expected_ports": [22, 80, 443]
+}
+```
+
+Use a stable lowercase filename starting with a letter, followed by letters,
+digits or underscores, up to 40 characters. The admin board appears at
+`/server/staging`. The API creates a separate `monitor_staging` PostgreSQL schema
+on first use. The dashboard DB role needs schema creation rights. Removing the
+file leaves the server's history intact. Do not reuse an ID for another machine.
+
+1. On the monitored Linux host, install Node 22.12+ and the existing snapshot
+   timer described below. Copy only `scripts/host-agent.mjs`, `server/security/logReader.js`,
+   `server/security/parse.js`, `servers/local.json`, `scripts/setup-server-watch.sh`
+   and `scripts/server-watch.py` under a root-owned directory such as
+   `/opt/dashboard-agent`, preserving paths. Put `{"type":"module"}` in that
+   directory's `package.json`. Adjust the remote local.json log paths and disks.
+   No dashboard credentials, PostgreSQL service or npm install are needed there.
+2. Give a dedicated unprivileged SSH account read access to the configured logs
+   and snapshot. Restrict its dedicated public key in authorized_keys with
+   `restrict,command="/usr/bin/node /opt/dashboard-agent/scripts/host-agent.mjs"`
+   before the key. Match the Node path to the installation.
+3. Configure the SSH alias for the dashboard service account with that identity
+   and a verified host key. Check the connection as that account with
+   `printf '%s' '{"source":"snapshot"}' | ssh -T -oBatchMode=yes -oStrictHostKeyChecking=yes dashboard-staging dashboard-agent`.
+4. Restart the dashboard API. With polling enabled it fetches the snapshot and
+   parsed log records every minute. Each source starts at its current file and
+   advances by up to 1 MiB per tick. Check the board for stale or missing data.
+   The backup indicator applies only to the dashboard host.
+
 ## Server board
 
 `/server` (admins only) reports on the host: firewall, fail2ban, SSH logins, web
-probing, open ports and upkeep. Settings are in `config/server.json`; add a port to
+probing, open ports and upkeep. Settings are in `servers/local.json`. Add a port to
 `expected_ports` to approve it.
 
 - **Logs** — the `security-watch` job reads the fail2ban, auth and nginx access logs

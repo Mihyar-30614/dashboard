@@ -1,12 +1,13 @@
 // One pass a minute: read the logs, then email about what can't wait for a look at the board.
-import { query } from "../db.js";
+import { currentHost, hosts, query, withHost } from "./hosts.js";
+import { refreshSnapshot } from "./remote.js";
 import * as mailer from "../mailer.js";
 import { protectionProblems } from "../insights/server.js";
 import { loadServerConfig, readSnapshot } from "./config.js";
 import { ingestAll } from "./ingest.js";
 import { isPrivateIp } from "./parse.js";
 
-const link = () => (process.env.DASHBOARD_URL ? `\n\n${process.env.DASHBOARD_URL.replace(/\/$/, "")}/server` : "");
+const link = () => (process.env.DASHBOARD_URL ? `\n\n${process.env.DASHBOARD_URL.replace(/\/$/, "")}${currentHost().url}` : "");
 
 /** SSH logins from an address that never logged in before. */
 export async function alertNewLogins() {
@@ -21,7 +22,7 @@ export async function alertNewLogins() {
   for (const r of rows) {
     if (r.first && !isPrivateIp(r.ip)) {
       await mailer.sendAlertEmail(
-        `[dashboard] SSH login from a new address: ${r.ip}`,
+        `[dashboard${currentHost().ssh ? " · " + currentHost().label : ""}] SSH login from a new address: ${r.ip}`,
         `${r.username} logged in over SSH from ${r.ip} by ${r.method} at ${r.at.toISOString()}.\nThis address has not logged in before.\n\nIf this wasn't you, change the password and end the session.${link()}`,
       );
     }
@@ -42,7 +43,7 @@ export async function alertProtection(problems) {
     const slug = `server:${p.key}`;
     if (known.has(slug)) continue;
     if (!(firstRun && p.key.startsWith("port:"))) {
-      await mailer.sendAlertEmail(`[dashboard] ${p.text}`, `${p.text}\n${p.detail}${link()}`);
+      await mailer.sendAlertEmail(`[dashboard${currentHost().ssh ? " · " + currentHost().label : ""}] ${p.text}`, `${p.text}\n${p.detail}${link()}`);
     }
     await save(slug);
   }
@@ -54,12 +55,23 @@ export async function alertProtection(problems) {
 }
 
 export async function runSecurityTick() {
+  const results = await Promise.allSettled([...hosts.keys()].map(id => withHost(id, watchHost)));
+  const failed = [...hosts.keys()].filter((_, i) => results[i].status === "rejected");
+  if (failed.length) throw new Error("Security check failed for " + failed.join(", "));
+}
+
+async function watchHost() {
   const cfg = loadServerConfig();
-  const errors = await ingestAll(cfg.logs);
+  let snapshotFailed = false;
+  if (cfg.ssh) {
+    try { await refreshSnapshot(cfg); }
+    catch { snapshotFailed = true; }
+  }
+  const errors = await ingestAll(cfg.logs ?? {});
   for (const e of errors) console.error("security_log_failed", e.source, e.message);
   await alertNewLogins();
   const snap = readSnapshot(cfg);
   // Nothing to judge, and no baseline to set, until the snapshot timer is installed.
   if (snap.data) await alertProtection(protectionProblems(snap, cfg.expected_ports));
-  if (errors.length) throw new Error("Security log reading failed");
+  if (snapshotFailed || errors.length) throw new Error("Security log reading failed");
 }

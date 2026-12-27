@@ -1,0 +1,235 @@
+{
+  "widgets": [
+    {
+      "kind": "sp_wallet_money",
+      "label": "Wallet money",
+      "description": "Money added, withdrawn and still in players' wallets, with a reconciliation check.",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "scope": "app",
+      "paramsSchema": [],
+      "handler": "walletMoney",
+      "component": "SpWalletMoney"
+    },
+    {
+      "kind": "sp_money_flow",
+      "label": "Money flow",
+      "description": "Weekly top-ups, game fees, host settlements and withdrawals.",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "scope": "app",
+      "paramsSchema": [
+        {
+          "name": "range",
+          "type": "enum",
+          "values": [
+            "7d",
+            "30d",
+            "90d"
+          ],
+          "default": "30d"
+        }
+      ],
+      "handler": "moneyFlow",
+      "component": "SpMoneyFlow"
+    },
+    {
+      "kind": "sp_funnel",
+      "label": "Activation funnel",
+      "description": "Signed up, verified, first game, first paid game, second game.",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "scope": "app",
+      "paramsSchema": [],
+      "handler": "funnel",
+      "component": "SpFunnel"
+    },
+    {
+      "kind": "sp_growth",
+      "label": "Launch curve",
+      "description": "Daily signups next to first-time game joins.",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "scope": "app",
+      "paramsSchema": [
+        {
+          "name": "range",
+          "type": "enum",
+          "values": [
+            "7d",
+            "30d",
+            "90d"
+          ],
+          "default": "30d"
+        }
+      ],
+      "handler": "growth",
+      "component": "SpGrowth"
+    },
+    {
+      "kind": "sp_retention",
+      "label": "Comeback rate",
+      "description": "Share of players who join again, games per player, and who has gone quiet.",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "scope": "app",
+      "paramsSchema": [],
+      "handler": "retention",
+      "component": "SpRetention"
+    },
+    {
+      "kind": "sp_invites",
+      "label": "Invite loop",
+      "description": "Invites sent and accepted, and the players bringing others in.",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "scope": "app",
+      "paramsSchema": [],
+      "handler": "invites",
+      "component": "SpInvites"
+    },
+    {
+      "kind": "sp_games",
+      "label": "Game economics",
+      "description": "Recent and upcoming games: spots filled, fees collected, host paid.",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "scope": "app",
+      "paramsSchema": [],
+      "handler": "games",
+      "component": "SpGames"
+    },
+    {
+      "kind": "sp_admin_todos",
+      "label": "Admin to-dos",
+      "description": "Withdrawals, e-Transfers, refunds, support cases and feedback waiting on you.",
+      "defaultSize": {
+        "w": 4,
+        "h": 4
+      },
+      "scope": "both",
+      "paramsSchema": [],
+      "handler": "adminTodos",
+      "component": "SpAdminTodos"
+    }
+  ],
+  "layout": [
+    {
+      "id": "s1",
+      "kind": "app_status",
+      "w": 8,
+      "h": 2,
+      "params": {},
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "s2",
+      "kind": "traffic",
+      "w": 4,
+      "h": 2,
+      "params": {},
+      "x": 8,
+      "y": 0
+    },
+    {
+      "id": "s3",
+      "kind": "sp_wallet_money",
+      "w": 6,
+      "h": 5,
+      "params": {},
+      "x": 0,
+      "y": 2
+    },
+    {
+      "id": "s4",
+      "kind": "sp_money_flow",
+      "w": 6,
+      "h": 5,
+      "params": {},
+      "x": 6,
+      "y": 2
+    },
+    {
+      "id": "s5",
+      "kind": "sp_funnel",
+      "w": 4,
+      "h": 5,
+      "params": {},
+      "x": 0,
+      "y": 7
+    },
+    {
+      "id": "s6",
+      "kind": "sp_retention",
+      "w": 4,
+      "h": 5,
+      "params": {},
+      "x": 4,
+      "y": 7
+    },
+    {
+      "id": "s7",
+      "kind": "sp_invites",
+      "w": 4,
+      "h": 5,
+      "params": {},
+      "x": 8,
+      "y": 7
+    },
+    {
+      "id": "s8",
+      "kind": "sp_growth",
+      "w": 8,
+      "h": 4,
+      "params": {
+        "range": "30d"
+      },
+      "x": 0,
+      "y": 12
+    },
+    {
+      "id": "s9",
+      "kind": "sp_admin_todos",
+      "w": 4,
+      "h": 4,
+      "params": {},
+      "x": 8,
+      "y": 12
+    },
+    {
+      "id": "s10",
+      "kind": "sp_games",
+      "w": 12,
+      "h": 5,
+      "params": {},
+      "x": 0,
+      "y": 16
+    },
+    {
+      "id": "s11",
+      "kind": "uptime",
+      "w": 12,
+      "h": 2,
+      "params": {
+        "range": "7d"
+      },
+      "x": 0,
+      "y": 21
+    }
+  ]
+}

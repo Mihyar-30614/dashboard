@@ -5,7 +5,7 @@ import { seedAdmin } from '@server/auth/seed.js';
 import * as pm2 from '@server/collectors/pm2.js';
 import * as health from '@server/collectors/health.js';
 import * as nginx from '@server/collectors/nginx.js';
-import * as dm from '@server/insights/debtmanager.js';
+import * as dm from '../../../dashboards/debtmanager/metrics.js';
 import * as ov from '@server/insights/overview.js';
 import { _resetForTests } from '@server/routes/metrics.js';
 

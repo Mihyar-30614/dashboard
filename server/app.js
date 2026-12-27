@@ -3,7 +3,8 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import cookieParser from "cookie-parser";
 import morgan from "morgan";
-import { sessionMiddleware } from "./auth/session.js";
+import { hosts } from "./security/hosts.js";
+import { sessionMiddleware, requireAuth, requireAdmin } from "./auth/session.js";
 import authRoutes from "./auth/routes.js";
 import invitesRoutes from "./auth/invites.js";
 import widgetsRoutes from "./routes/widgets.js";
@@ -54,6 +55,9 @@ export function buildApp() {
   app.use("/api/auth", authRoutes);
   app.use("/api/invites", invitesRoutes);
   app.use("/api/widgets", widgetsRoutes);
+  app.get("/api/servers", requireAuth, requireAdmin, (_req, res) => {
+    res.json([...hosts.values()].map(({ id, label, screen, url }) => ({ id, label, screen, url })));
+  });
   app.use("/api/apps", appsRoutes);
   app.use("/api/metrics", metricsRoutes);
   app.use("/api/layouts", layoutsRoutes);

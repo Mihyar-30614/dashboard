@@ -1,0 +1,19 @@
+{
+  "label": "Sportly",
+  "db": {
+    "host": "localhost",
+    "port": 5432,
+    "database": "sportly",
+    "user": "dashboard_reader"
+  },
+  "health_url": "http://localhost:4003/health",
+  "pm2_name": "sportly-backend",
+  "nginx_log": "/var/log/nginx/sportly.access.log",
+  "error_log": {
+    "dir": "/mnt/storage/apps/Sportly/backend/logs",
+    "prefix": "error"
+  },
+  "order": 1,
+  "icon": "Trophy",
+  "nginx_site": "sportly.ca.conf"
+}

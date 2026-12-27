@@ -40,7 +40,7 @@ export default function App() {
       >
         <Route index element={<Overview />} />
         <Route path="app/:slug" element={<AppPage />} />
-        <Route path="server" element={<Server />} />
+        <Route path="server/:hostId?" element={<Server />} />
         <Route path="analytics" element={<Analytics />} />
         <Route path="settings" element={<Settings />} />
         <Route path="settings/sql-widgets" element={<SqlWidgets />} />

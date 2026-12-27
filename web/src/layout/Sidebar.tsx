@@ -19,7 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { api } from "../api/client";
-import { useMe } from "../api/hooks";
+import { useMe, useServers } from "../api/hooks";
 import { hasDirty } from "../grid/savingRegistry";
 import { useToast } from "../ui/Toast";
 import ConfirmDialog from "../ui/ConfirmDialog";
@@ -34,9 +34,7 @@ type Item = {
 };
 
 const APP_ICONS: Record<string, LucideIcon> = {
-  sportly: Trophy,
-  honeydoeh: Hammer,
-  debtmanager: Wallet,
+  Trophy, Hammer, Wallet, Box, Sparkles, LayoutDashboard,
 };
 
 const PRIMARY: Item[] = [
@@ -74,6 +72,7 @@ export default function Sidebar({
   // The drawer always shows labels; only the desktop sidebar collapses.
   const rail = collapsed && !narrow;
   const fleet = useFleet();
+  const servers = useServers();
   const me = useMe();
 
   const appItems = useMemo(
@@ -83,7 +82,7 @@ export default function Sidebar({
         item: {
           slug: a.slug,
           label: a.label,
-          Icon: APP_ICONS[a.slug] ?? Box,
+          Icon: APP_ICONS[a.icon ?? ""] ?? Box,
           path: `/app/${a.slug}`,
         } satisfies Item,
       })),
@@ -184,7 +183,9 @@ export default function Sidebar({
             {PRIMARY.map((it) => (
               <NavItem key={it.slug} item={it} rail={rail} />
             ))}
-            {me.data?.is_admin && <NavItem item={SERVER} rail={rail} />}
+            {me.data?.is_admin && (servers.data?.map(host =>
+              <NavItem key={host.id} item={{ ...SERVER, slug: host.screen, label: host.label, path: host.url, end: true }} rail={rail} />
+            ) ?? <NavItem item={SERVER} rail={rail} />)}
           </div>
 
           {appItems.length > 0 && (

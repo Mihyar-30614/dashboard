@@ -1,0 +1,59 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { AsyncLocalStorage } from "node:async_hooks";
+import pg from "pg";
+import { dbPool, dbConfig, query as localQuery } from "../db.js";
+
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const context = new AsyncLocalStorage();
+
+export function discoverHosts(directory = path.join(root, "servers")) {
+  const hosts = new Map();
+  for (const file of fs.readdirSync(directory).sort()) {
+    if (!file.endsWith(".json")) continue;
+    const id = file.slice(0, -5);
+    const cfg = JSON.parse(fs.readFileSync(path.join(directory, file), "utf8"));
+    if (!/^[a-z][a-z0-9_]{0,39}$/.test(id) || !Array.isArray(cfg.expected_ports))
+      throw new Error(`Invalid server config: ${file}`);
+    const local = id === "local";
+    if (local ? cfg.ssh || !cfg.logs : !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(cfg.ssh ?? ""))
+      throw new Error(`Expected an SSH alias for remote hosts only: ${file}`);
+    hosts.set(id, {
+      ...cfg, id, label: cfg.label || (local ? "Server" : id),
+      screen: local ? "server" : `server:${id}`,
+      url: local ? "/server" : `/server/${id}`,
+      snapshot: local ? cfg.snapshot : path.join(root, "operations/.state", `snapshot-${id}.json`),
+      backup_dir: local ? path.resolve(root, cfg.backup_dir) : null,
+    });
+  }
+  if (!hosts.has("local")) throw new Error("Missing servers/local.json");
+  return hosts;
+}
+
+export const hosts = discoverHosts();
+export const currentHost = () => context.getStore() ?? hosts.get("local");
+export const securityPool = () => currentHost().pool ?? dbPool;
+export const query = (...args) => currentHost().pool ? securityPool().query(...args) : localQuery(...args);
+
+// The remote pool has no public fallback. A missing table must never read local events.
+async function provision(host) {
+  const schema = "monitor_" + host.id;
+  const tables = ["security_events", "security_counts", "security_cursors", "alert_state"];
+  await dbPool.query([
+    `CREATE SCHEMA IF NOT EXISTS "${schema}"`,
+    ...tables.map(t => `CREATE TABLE IF NOT EXISTS "${schema}".${t} (LIKE public.${t} INCLUDING ALL)`),
+  ].join(";"));
+  host.pool = new pg.Pool({ ...dbConfig, max: 3, options: `-c search_path=${schema}` });
+  host.pool.on("error", err => console.error("Server database", host.id, err.message));
+}
+
+export async function withHost(id, work) {
+  const host = hosts.get(id);
+  if (!host) throw new Error("unknown_server");
+  if (host.ssh && !host.pool) {
+    host.pending ??= provision(host).finally(() => { delete host.pending; });
+    await host.pending;
+  }
+  return context.run(host, work);
+}

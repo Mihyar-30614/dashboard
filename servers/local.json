@@ -1,0 +1,11 @@
+{
+  "logs": {
+    "fail2ban": "/var/log/fail2ban.log",
+    "auth": "/var/log/auth.log",
+    "web": "/var/log/nginx/access.log"
+  },
+  "snapshot": "/var/lib/server-watch/status.json",
+  "expected_ports": [22, 80, 443, 2222],
+  "disks": ["/", "/mnt/storage"],
+  "backup_dir": "backups/database"
+}

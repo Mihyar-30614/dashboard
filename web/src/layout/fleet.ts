@@ -5,6 +5,7 @@ export type FleetState = "ok" | "warn" | "bad" | "unknown";
 export type FleetApp = {
   slug: string;
   label: string;
+  icon?: string;
   state: FleetState;
   /** Health check round trip; null when the check never answered. */
   latencyMs: number | null;
@@ -22,6 +23,7 @@ function stateOf(a: {
     const why = a.health.error || (a.health.status ? `HTTP ${a.health.status}` : "no answer");
     return { state: "bad", detail: `Health check failing (${why})` };
   }
+  if (a.pm2_status === "disabled") return { state: "ok", detail: "Healthy" };
   if (a.pm2_status !== "online") {
     return { state: "warn", detail: `Healthy, but PM2 reports ${a.pm2_status}` };
   }
@@ -35,6 +37,7 @@ export function useFleet() {
   const apps: FleetApp[] = (q.data ?? []).map((a) => ({
     slug: a.slug,
     label: a.label,
+    icon: a.icon,
     latencyMs: a.health?.ok ? a.health.latency_ms : null,
     ...stateOf(a),
   }));
