@@ -1,3 +1,4 @@
+import HostResources from "./HostResources";
 import { Navigate, useParams } from "react-router-dom";
 import { useMe, useServers, type Host } from "../api/hooks";
 import { useLayoutPage } from "../grid/useLayoutPage";
@@ -29,6 +30,7 @@ function Board({ host }: { host: Host }) {
         meta={<span>firewall · fail2ban · SSH · web probing</span>}
         actions={toolbar}
       />
+      <HostResources id={host.id} />
       {grid}
       {palette}
     </div>

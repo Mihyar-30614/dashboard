@@ -9,7 +9,7 @@ it('the standalone agent returns parsed records and resumes at its cursor', () =
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-'));
   try {
     for (const dir of ['servers','scripts','server/security']) fs.mkdirSync(path.join(root, dir), { recursive: true });
-    for (const file of ['scripts/host-agent.mjs','server/security/parse.js','server/security/logReader.js']) {
+    for (const file of ['scripts/host-agent.mjs','server/security/parse.js','server/security/resources.js','server/security/logReader.js']) {
       fs.copyFileSync(fileURLToPath(new URL('../../../' + file, import.meta.url)), path.join(root, file));
     }
     fs.writeFileSync(path.join(root, 'package.json'), '{"type":"module"}');
@@ -33,6 +33,16 @@ it('the standalone agent returns parsed records and resumes at its cursor', () =
     expect(rotated.chunks.map(c => c.length)).toEqual([1, 1]);
     expect(JSON.parse(run('auth', rotated.cursor).stdout).chunks).toEqual([[]]);
     expect(JSON.parse(run('snapshot').stdout).disks[root].blocks).toBeGreaterThan(0);
+    fs.appendFileSync(auth, ("x".repeat(1023) + "\n").repeat(1024) + failure);
+    fs.renameSync(auth, auth + ".1");
+    fs.writeFileSync(auth, failure);
+    const page = JSON.parse(run("auth", rotated.cursor).stdout);
+    expect(page.more).toBe(true);
+    expect(JSON.parse(run("auth", page.cursor).stdout).chunks.map(c => c.length)).toEqual([1, 1]);
+    fs.unlinkSync(snapshot);
+    const partial = JSON.parse(run("snapshot").stdout);
+    expect(partial.snapshotError).toBe(true);
+    expect(partial.counters.memory.total).toBeGreaterThan(0);
     expect(run('../unknown').status).not.toBe(0);
   } finally {
     fs.rmSync(root, { recursive: true });

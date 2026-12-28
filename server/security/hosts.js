@@ -20,6 +20,12 @@ export function discoverHosts(directory = path.join(root, "servers")) {
         cfg.expected_ports.some(port => !Number.isInteger(port) || port < 1 || port > 65535) ||
         ("label" in cfg && (typeof cfg.label !== "string" || !cfg.label.trim())))
       throw new Error(`Invalid server config: ${file}`);
+    const interval = cfg.interval_seconds ?? 60;
+    if (!Number.isInteger(interval) || interval < 15 || interval > 300)
+      throw new Error(`interval_seconds must be 15–300 in ${file}`);
+    if (cfg.interfaces !== undefined && (!Array.isArray(cfg.interfaces) || !cfg.interfaces.length ||
+        cfg.interfaces.some(name => typeof name !== "string" || !name.trim())))
+      throw new Error(`Invalid network interfaces in ${file}`);
     const local = id === "local";
     if (local ? cfg.ssh || !cfg.logs : !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(cfg.ssh ?? ""))
       throw new Error(`Expected an SSH alias for remote hosts only: ${file}`);
@@ -28,7 +34,7 @@ export function discoverHosts(directory = path.join(root, "servers")) {
           .every(file => typeof file === "string" && file.trim())))
       throw new Error("Invalid local server paths");
     hosts.set(id, {
-      ...cfg, id, label: cfg.label || (local ? "Server" : id),
+      ...cfg, id, interval_seconds: interval, label: cfg.label || (local ? "Server" : id),
       screen: local ? "server" : `server:${id}`,
       url: local ? "/server" : `/server/${id}`,
       snapshot: local ? cfg.snapshot : path.join(root, "operations/.state", `snapshot-${id}.json`),

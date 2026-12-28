@@ -1,3 +1,6 @@
+import { hosts, withHost } from "@server/security/hosts.js";
+import * as remote from "@server/security/remote.js";
+import { vi } from "vitest";
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -79,4 +82,26 @@ it('banSpans keeps one jail\'s ban when another jail lifts its own', () => {
   const e = (kind, detail, min) => ({ kind, detail, ip: '8.8.8.8', at: at(min) });
   const spans = banSpans([e('ban', 'nginx-404', 1), e('ban', 'recidive', 2), e('unban', 'nginx-404', 3), e('restore', 'recidive', 4)]);
   expect(spans.get('8.8.8.8')).toEqual([[at(1).getTime(), at(3).getTime()], [at(2).getTime(), Infinity]]);
+});
+
+it('commits remote pages independently and resumes after a failed page', async () => {
+  const host = { id: 'fixture', ssh: 'fixture', pool: dbPool };
+  hosts.set(host.id, host);
+  const pages = [];
+  const fetch = vi.spyOn(remote, 'requestAgent').mockImplementation(async (_, source, cursor) => {
+    if (source !== 'auth') return { chunks: [], cursor: { inode: 1, pos: 0 } };
+    const pos = cursor?.pos ?? 0;
+    pages.push(pos);
+    if (pages.length === 2) throw new Error('interrupted');
+    return { chunks: [[{ at: new Date(), counts: [['ssh_fail', '9.9.9.9', 1]] }]],
+      cursor: { inode: 1, pos: pos + 1 }, more: pos < 2 };
+  });
+  try {
+    const tick = () => withHost(host.id, () => ingestAll({}));
+    expect(await tick()).toEqual([{ source: 'auth', message: 'interrupted' }]);
+    expect(await failures()).toBe(1);
+    expect(await tick()).toEqual([]);
+    expect(pages).toEqual([0, 1, 1, 2]);
+    expect(await failures()).toBe(3);
+  } finally { hosts.delete(host.id); fetch.mockRestore(); }
 });

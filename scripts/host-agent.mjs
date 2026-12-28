@@ -1,6 +1,7 @@
 // Run as an unprivileged SSH forced command on the monitored machine.
 // Paths come only from the local installation. No database or npm dependencies.
 import fs from "node:fs";
+import { counters, readDisks } from "../server/security/resources.js";
 import { readLog } from "../server/security/logReader.js";
 import { parseAuth, parseWeb, parseFail2ban } from "../server/security/parse.js";
 
@@ -13,14 +14,16 @@ for await (const chunk of process.stdin) {
 }
 const { source, cursor } = JSON.parse(input);
 if (source === "snapshot") {
-  const data = JSON.parse(fs.readFileSync(cfg.snapshot));
-  data.disks = {};
-  for (const mount of cfg.disks) {
-    try {
-      const { blocks, bsize, bfree, bavail } = fs.statfsSync(mount);
-      data.disks[mount] = { blocks, bsize, bfree, bavail };
-    } catch { data.disks[mount] = null; }
+  let data;
+  try {
+    data = JSON.parse(fs.readFileSync(cfg.snapshot));
+    if (!Number.isFinite(Date.parse(data.generated_at))) throw new Error();
+  } catch {
+    // The agent can still report resources if the privileged timer has failed.
+    data = { snapshotError: true };
   }
+  data.disks = readDisks(cfg.disks);
+  data.counters = counters(cfg.interfaces);
   console.log(JSON.stringify(data));
 } else {
   const parse = parsers.get(source);

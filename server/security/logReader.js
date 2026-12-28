@@ -38,6 +38,7 @@ const split = (buf) => buf.toString("utf8").split("\n").filter(Boolean);
  */
 export async function readLog(file, cursor, limit = Infinity) {
   const stat = await fs.stat(file);
+  let budget = limit;
   const chunks = [];
   let pos = 0;
   if (cursor && cursor.inode === stat.ino && cursor.pos <= stat.size) {
@@ -51,15 +52,24 @@ export async function readLog(file, cursor, limit = Infinity) {
       // keeps it uncompressed, with the same inode, for one rotation.
       for (const f of old) {
         if (!f.gz && (await fs.stat(f.path)).ino === cursor.inode) {
-          chunks.push(split(await readFrom(f.path, cursor.pos)));
+          const tail = await readFrom(f.path, cursor.pos, false, budget);
+          if (tail.length === budget) {
+            const end = tail.lastIndexOf(10) + 1;
+            if (!end) throw new Error("log_line_too_long");
+            return { chunks: [split(tail.subarray(0, end))],
+              cursor: { inode: cursor.inode, pos: cursor.pos + end }, more: true };
+          }
+          chunks.push(split(tail));
+          budget -= tail.length;
+          break;
         }
       }
     }
   }
-  const buf = await readFrom(file, pos, false, limit);
+  const buf = await readFrom(file, pos, false, budget);
   // Leave a half-written last line for the next read.
   const end = buf.lastIndexOf(10) + 1;
-  if (!end && buf.length === limit) throw new Error("log_line_too_long");
+  if (!end && buf.length === budget && budget === limit) throw new Error("log_line_too_long");
   chunks.push(split(buf.subarray(0, end)));
-  return { chunks, cursor: { inode: stat.ino, pos: pos + end } };
+  return { chunks, cursor: { inode: stat.ino, pos: pos + end }, more: buf.length === budget };
 }

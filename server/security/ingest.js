@@ -48,24 +48,35 @@ async function insertCounts(client, tally) {
   );
 }
 
+async function position(client, source) {
+  const { rows } = await client.query(
+    "SELECT inode::float8 AS inode, pos::float8 AS pos FROM security_cursors WHERE source = $1",
+    [source],
+  );
+  return rows[0] ?? null;
+}
+
 /** Read one log from its saved position. The position and the rows commit together. */
 export async function ingestLog(source, file, parse) {
+  const host = currentHost();
+  const remote = host.ssh;
+  // Fetch outside PostgreSQL so slow SSH never ties up a connection or lock.
+  const before = remote && await position(securityPool(), source);
+  const page = remote && await requestAgent(host, source, before);
   const client = await securityPool().connect();
   try {
     await client.query("BEGIN");
     // A dev server may share this database; only one of them may advance a log.
-    const host = currentHost();
     // Keep the original local lock during a rolling upgrade.
     const lock = host.ssh ? `security:${host.id}:${source}` : `security:${source}`;
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [lock]);
-    const { rows } = await client.query(
-      "SELECT inode::float8 AS inode, pos::float8 AS pos FROM security_cursors WHERE source = $1",
-      [source],
-    );
-    const remote = host.ssh;
-    const { chunks, cursor } = remote
-      ? await requestAgent(host, source, rows[0] ?? null)
-      : await readLog(file, rows[0] ?? null);
+    const current = await position(client, source);
+    if (remote && (before?.inode !== current?.inode || before?.pos !== current?.pos)) {
+      // A second worker already committed this page while the request ran.
+      await client.query("ROLLBACK");
+      return false;
+    }
+    const { chunks, cursor } = remote ? page : await readLog(file, current);
 
     let spans = new Map();
     if (source === "web" && chunks.some((c) => c.length)) {
@@ -116,6 +127,7 @@ export async function ingestLog(source, file, parse) {
       [source, cursor.inode, cursor.pos],
     );
     await client.query("COMMIT");
+    return page?.more === true;
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
     throw e;
@@ -128,8 +140,18 @@ export async function ingestLog(source, file, parse) {
 export async function ingestAll(logs) {
   const errors = [];
   for (const [source, parse] of [["fail2ban", parseFail2ban], ["auth", parseAuth], ["web", parseWeb]]) {
+    if (source === "web" && errors.some(e => e.source === "fail2ban" && e.message === "catching_up")) continue;
     try {
-      await ingestLog(source, logs[source], parse);
+      // Commit each page independently. A failed page resumes at its start.
+      const deadline = Date.now() + 5000;
+      for (let i = 0; i < 8; i++) {
+        const more = await ingestLog(source, logs[source], parse);
+        if (!more) break;
+        if (i === 7 || Date.now() >= deadline) {
+          errors.push({ source, message: "catching_up" });
+          break;
+        }
+      }
     } catch (e) {
       errors.push({ source, message: e.code || e.message });
     }

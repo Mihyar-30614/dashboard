@@ -174,6 +174,7 @@ For a remote board, create `servers/staging.json` on the dashboard machine.
 {
   "label": "Staging",
   "ssh": "dashboard-staging",
+  "interval_seconds": 60,
   "expected_ports": [22, 80, 443]
 }
 ```
@@ -186,7 +187,8 @@ file leaves the server's history intact. Do not reuse an ID for another machine.
 
 1. On the monitored Linux host, install Node 22.12+ and the existing snapshot
    timer described below. Copy only `scripts/host-agent.mjs`, `server/security/logReader.js`,
-   `server/security/parse.js`, `servers/local.json`, `scripts/setup-server-watch.sh`
+   `server/security/parse.js`, `server/security/resources.js`, `servers/local.json`,
+   `scripts/setup-server-watch.sh`
    and `scripts/server-watch.py` under a root-owned directory such as
    `/opt/dashboard-agent`, preserving paths. Put `{"type":"module"}` in that
    directory's `package.json`. Adjust the remote local.json log paths and disks.
@@ -198,9 +200,15 @@ file leaves the server's history intact. Do not reuse an ID for another machine.
 3. Configure the SSH alias for the dashboard service account with that identity
    and a verified host key. Check the connection as that account with
    `printf '%s' '{"source":"snapshot"}' | ssh -T -oBatchMode=yes -oStrictHostKeyChecking=yes dashboard-staging dashboard-agent`.
-4. Restart the dashboard API. With polling enabled it fetches the snapshot and
-   parsed log records every minute. Each source starts at its current file and
-   advances by up to 1 MiB per tick. Check the board for stale or missing data.
+4. Restart the dashboard API. Each host has an independent polling job.
+   Set `interval_seconds` to an integer from 15 through 300 (default 60) in
+   its dashboard config. Restart the API after changing the interval.
+   The job reuses a private SSH control socket across requests and polls.
+   Remote reads start at the current log file. Each source can process up to
+   eight 1 MiB pages per check, starting another page only within five seconds.
+   Each page commits its records and cursor together. If fail2ban is catching
+   up, web processing waits for the ban history.
+   Check the board for stale or missing data.
    The backup indicator applies only to the dashboard host.
 
 ## Server board
@@ -209,8 +217,20 @@ file leaves the server's history intact. Do not reuse an ID for another machine.
 probing, open ports and upkeep. Settings are in `servers/local.json`. Add a port to
 `expected_ports` to approve it.
 
+- **Resources** — the admin board shows CPU, memory, the fullest configured
+  disk and network rates. CPU and network need two consecutive samples. The
+  latest readings live in the API process and reset on restart. No migration
+  is required. Set `"interfaces": ["eth0"]` in the monitored machine's
+  `servers/local.json` to select links. By default the collector excludes
+  loopback and common container interfaces. Update existing remote agents
+  with the files in step 1 to enable resource collection and paged reads.
+- **Availability** — the board retains the last readings during connection
+  failures. Three consecutive failed SSH connection checks trigger one email.
+  A successful agent response triggers one recovery email. A missing or stale
+  security snapshot is reported separately. Checks more than two intervals
+  plus ten seconds overdue appear as stale.
 - **Logs** — the `security-watch` job reads the fail2ban, auth and nginx access logs
-  every minute into the `security_*` tables (kept one year). The app's user must be in
+  at the configured interval into the `security_*` tables (kept one year). The app's user must be in
   the `adm` group.
 - **Root snapshot** — UFW rules, port owners, certificates and updates need root.
   `sudo bash scripts/setup-server-watch.sh` installs a systemd timer that writes them to
@@ -246,7 +266,9 @@ Private project (`"private": true` in `package.json`); add a license file if you
 `operations/schedule.json` defines host maintenance and job-health deadlines.
 Polling retains its 30-second interval and sample retention its daily interval
 with a five-minute startup delay. The common runtime prevents overlapping runs,
-records execution health and cancels both timers during graceful shutdown.
+records execution health and cancels timers during graceful shutdown.
+Each remote host adds a `security-watch-<id>` job with underscores converted
+to hyphens. The local job keeps the name `security-watch`.
 `POLLER=off` also excludes those jobs from status checks.
 
 The prepared user-cron block adds a **local-only** database backup at **03:40

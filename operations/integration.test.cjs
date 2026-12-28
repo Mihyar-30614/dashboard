@@ -26,7 +26,14 @@ test('Dashboard poller preserves cadence, prevents overlap and cancels retention
   fs.writeFileSync(path.join(directory, 'server/alerts.js'), 'export async function handleHealthSample() {}');
   fs.writeFileSync(path.join(directory, 'server/collectors/pm2.js'), 'export async function snapshot() { return {}; }');
   fs.writeFileSync(path.join(directory, 'server/collectors/health.js'), 'export async function checkHealth() { return {ok:true}; }');
-  fs.writeFileSync(path.join(directory, 'server/security/watch.js'), 'export let ticks=0; export async function runSecurityTick() { ticks += 1; }');
+  fs.writeFileSync(path.join(directory, 'server/security/hosts.js'), `
+    export const hosts = new Map([
+      ["local", { id:"local", interval_seconds:60 }],
+      ["other_host", { id:"other_host", interval_seconds:30 }],
+    ]);`);
+  fs.writeFileSync(path.join(directory, 'server/security/watch.js'), `
+    export const ticks = { local:0, other_host:0 };
+    export async function runSecurityTick(id) { ticks[id] += 1; }`);
   fs.writeFileSync(path.join(directory, 'server/security/ingest.js'), 'export async function trimSecurity() {}');
   const poller = await import(pathToFileURL(path.join(directory, 'server/poller.js')).href);
   const { calls } = await import(pathToFileURL(path.join(directory, 'server/db.js')).href);
@@ -38,16 +45,17 @@ test('Dashboard poller preserves cadence, prevents overlap and cancels retention
   t.mock.timers.tick(30000);
   await new Promise(setImmediate);
   assert.equal(calls.length, 2);
+  assert.deepEqual(security.ticks, { local: 1, other_host: 2 });
   t.mock.timers.tick(270000);
   await new Promise(setImmediate);
   assert.equal(calls.filter(sql => sql.startsWith('DELETE')).length, 1);
   await poller.stopPoller();
-  assert.equal(security.ticks, 2); // at start, then once more: overlapping runs are skipped
+  assert.deepEqual(security.ticks, { local: 2, other_host: 3 }); // at start, then once more: overlapping runs are skipped
   const before = calls.length;
   t.mock.timers.tick(2 * 86400000);
   await new Promise(setImmediate);
   assert.equal(calls.length, before);
-  assert.equal(security.ticks, 2);
+  assert.deepEqual(security.ticks, { local: 2, other_host: 3 });
   const status = JSON.parse(fs.readFileSync(path.join(directory, 'state/poller.json')));
   assert.equal(status.failed, false);
 });

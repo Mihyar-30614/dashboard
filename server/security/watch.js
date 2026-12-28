@@ -1,5 +1,7 @@
-// One pass a minute: read the logs, then email about what can't wait for a look at the board.
-import { currentHost, hosts, query, withHost } from "./hosts.js";
+// Each host has its own timer and isolated security tables.
+import { counters, readDisks } from "./resources.js";
+import { recordCheck } from "./status.js";
+import { currentHost, query, withHost } from "./hosts.js";
 import { refreshSnapshot } from "./remote.js";
 import * as mailer from "../mailer.js";
 import { protectionProblems } from "../insights/server.js";
@@ -54,24 +56,66 @@ export async function alertProtection(problems) {
   for (const slug of known) if (!current.has(slug)) await query("DELETE FROM alert_state WHERE app_slug = $1", [slug]);
 }
 
-export async function runSecurityTick() {
-  const results = await Promise.allSettled([...hosts.keys()].map(id => withHost(id, watchHost)));
-  const failed = [...hosts.keys()].filter((_, i) => results[i].status === "rejected");
-  if (failed.length) throw new Error("Security check failed for " + failed.join(", "));
+// Keep the last notified outage across API restarts. A failed delivery leaves
+// the previous state in place, so the next check retries it.
+export async function alertConnection(status) {
+  if (status !== "offline" && status !== "online") return;
+  const key = "monitor:agent";
+  const { rowCount } = await query("SELECT 1 FROM alert_state WHERE app_slug = $1", [key]);
+  const offline = status === "offline";
+  if (Boolean(rowCount) === offline) return;
+  const title = offline ? "Monitoring agent unreachable" : "Monitoring connection restored";
+  const detail = offline
+    ? "Three consecutive SSH checks failed. The server, network or agent may be unavailable."
+    : "The dashboard can reach the monitoring agent again.";
+  await mailer.sendAlertEmail(`[dashboard · ${currentHost().label}] ${title}`, detail + link());
+  if (offline) {
+    await query("INSERT INTO alert_state (app_slug, status) VALUES ($1, 'down') ON CONFLICT DO NOTHING", [key]);
+  } else {
+    await query("DELETE FROM alert_state WHERE app_slug = $1", [key]);
+  }
+}
+
+export function runSecurityTick(id = "local") {
+  return withHost(id, watchHost);
 }
 
 async function watchHost() {
   const cfg = loadServerConfig();
-  let snapshotFailed = false;
+  const issues = [];
+  let sample;
   if (cfg.ssh) {
-    try { await refreshSnapshot(cfg); }
-    catch { snapshotFailed = true; }
+    try {
+      sample = await refreshSnapshot(cfg);
+      if (sample.snapshotError) issues.push("Security snapshot unavailable");
+      if (!sample.counters) issues.push("Update the remote agent for resource metrics");
+    } catch (error) {
+      if (error.message === "agent_unavailable") {
+        const state = recordCheck(cfg, null);
+        await alertConnection(state.status);
+        throw error; // Skip three redundant SSH attempts when the host is down.
+      }
+      issues.push("Could not refresh the remote snapshot");
+    }
+  } else {
+    sample = { counters: counters(cfg.interfaces), disks: readDisks(cfg.disks) };
   }
-  const errors = await ingestAll(cfg.logs ?? {});
-  for (const e of errors) console.error("security_log_failed", e.source, e.message);
-  await alertNewLogins();
+
   const snap = readSnapshot(cfg);
-  // Nothing to judge, and no baseline to set, until the snapshot timer is installed.
+  if (!snap.data) issues.push("No security snapshot");
+  else if (snap.stale) issues.push("Security snapshot is stale");
+  const errors = await ingestAll(cfg.logs ?? {});
+  for (const e of errors) {
+    if (e.message === "catching_up") issues.push(`${e.source} log is catching up`);
+    else {
+      issues.push(`${e.source} log unavailable`);
+      console.error("security_log_failed", cfg.id, e.source, e.message);
+    }
+  }
+  recordCheck(cfg, { ...sample, issues });
+  if (cfg.ssh && sample) await alertConnection("online");
+  await alertNewLogins();
   if (snap.data) await alertProtection(protectionProblems(snap, cfg.expected_ports));
-  if (snapshotFailed || errors.length) throw new Error("Security log reading failed");
+  if (!sample || sample.snapshotError || errors.some(e => e.message !== "catching_up"))
+    throw new Error("Server monitoring incomplete");
 }

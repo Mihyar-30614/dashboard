@@ -1,3 +1,4 @@
+import { diskUse } from "../security/resources.js";
 // Server board: is the host protected, did anyone get in, what needs doing.
 import fs from "node:fs";
 import path from "node:path";
@@ -144,13 +145,6 @@ export async function exposure() {
     ports: classifyPorts(snap.data, loadServerConfig().expected_ports)
       .sort((a, b) => Number(b.flagged) - Number(a.flagged) || a.port - b.port),
   };
-}
-
-function diskUse(s) {
-  // The same sum df shows: space reserved for root is not available to use.
-  const used = s.blocks - s.bfree;
-  const gb = (blocks) => Math.round((blocks * s.bsize) / 1024 ** 3);
-  return { pct: Math.ceil((used / (used + s.bavail)) * 100), free_gb: gb(s.bavail), total_gb: gb(s.blocks) };
 }
 
 function newestBackup(dir) {

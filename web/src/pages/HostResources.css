@@ -1,0 +1,39 @@
+.host-resources {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.host-health {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+.host-health strong { color: var(--warn); }
+.host-health [data-state="online"] { color: var(--ok); }
+.host-health [data-state="offline"] { color: var(--bad); }
+.host-health [data-state="pending"] { color: var(--muted); }
+.host-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 18px 24px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.host-reading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--text);
+}
+.host-reading strong { font: 600 14px var(--font-mono); }
+.host-reading + .host-reading { margin-top: 10px; }
+.host-track {
+  margin: 7px 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bg-elev);
+}
+.host-track div { height: 100%; border-radius: inherit; background: var(--accent); }

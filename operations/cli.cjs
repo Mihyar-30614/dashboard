@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync, spawn } = require('node:child_process');
-const { writeState } = require('./jobs.cjs');
+const { writeState, securityJobName } = require('./jobs.cjs');
 const root = path.resolve(__dirname, '..');
 const config = require('./schedule.json');
 const stateDir = process.env.JOBS_STATE_DIR || path.join(__dirname, '.state');
@@ -71,7 +71,11 @@ function inspectJobs(jobs, directory = stateDir, now = Date.now()) {
   return issues;
 }
 function check() {
-  const issues = inspectJobs([...config.applicationJobs, ...config.hostJobs.filter(job => job.name !== 'operations-check')]);
+  const monitoring = config.applicationJobs.find(job => job.name === 'security-watch');
+  const remoteJobs = (monitoring ? fs.readdirSync(path.join(root, 'servers')) : [])
+    .filter(file => file !== 'local.json' && /^[a-z][a-z0-9_]{0,39}\.json$/.test(file))
+    .map(file => ({ ...monitoring, name: securityJobName(file.slice(0, -5)) }));
+  const issues = inspectJobs([...config.applicationJobs, ...remoteJobs, ...config.hostJobs.filter(job => job.name !== 'operations-check')]);
   console.log(JSON.stringify({ app: config.app, status: issues.length ? 'error' : 'ok', issues }));
   return issues.length ? 1 : 0;
 }

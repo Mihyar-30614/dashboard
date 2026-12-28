@@ -1,5 +1,6 @@
 {
   "label": "Production Server",
+  "interval_seconds": 60,
   "logs": {
     "fail2ban": "/var/log/fail2ban.log",
     "auth": "/var/log/auth.log",

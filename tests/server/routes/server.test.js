@@ -32,6 +32,7 @@ describe('server board', () => {
 
   it('refuses non-admins', async () => {
     const agent = await agentFor(false);
+    await agent.get("/api/servers/local/status").expect(403);
     for (const kind of KINDS) expect((await agent.get(`/api/metrics/${kind}`)).status, kind).toBe(403);
   });
 
@@ -55,6 +56,9 @@ it('isolates host events, cached results and layouts, and exposes only safe host
   try {
     const agent = await agentFor(true);
     const list = await agent.get('/api/servers');
+    await agent.get("/api/servers/unknown/status").expect(404);
+    const status = await agent.get(`/api/servers/${id}/status`).expect(200);
+    expect(status.body).toEqual({ status: "pending", lastSeen: null, seconds: 60, resources: null, issues: [] });
     expect(list.body.find(h => h.id === id)).toEqual({ id, label: 'Remote', screen, url: host.url });
     expect((await agent.get('/api/metrics/srv_logins?server=unknown')).status).toBe(400);
     await withHost(id, () => query("INSERT INTO security_events (at, kind, ip) VALUES (now(), 'ssh_login', '10.0.0.5')"));

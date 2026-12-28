@@ -1,3 +1,4 @@
+import { hostStatus } from "./security/status.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
@@ -57,6 +58,11 @@ export function buildApp() {
   app.use("/api/widgets", widgetsRoutes);
   app.get("/api/servers", requireAuth, requireAdmin, (_req, res) => {
     res.json([...hosts.values()].map(({ id, label, screen, url }) => ({ id, label, screen, url })));
+  });
+  app.get("/api/servers/:id/status", requireAuth, requireAdmin, (req, res) => {
+    const host = hosts.get(req.params.id);
+    if (!host) return res.status(404).json({ error: "unknown_server" });
+    res.set("Cache-Control", "no-store").json(hostStatus(host));
   });
   app.use("/api/apps", appsRoutes);
   app.use("/api/metrics", metricsRoutes);

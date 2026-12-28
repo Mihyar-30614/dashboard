@@ -155,7 +155,10 @@ describe('GET /api/metrics/:kind', () => {
   });
 });
 
-it('reuses live collectors across app list, fleet and widget requests', async () => {
+it('reuses live collectors across app list, fleet and widget requests', async ({ onTestFinished }) => {
+  // Supertest otherwise closes the shared listener as soon as the first request finishes.
+  await new Promise(resolve => agent.app.listen(0, '127.0.0.1', resolve));
+  onTestFinished(() => new Promise(resolve => agent.app.close(resolve)));
   pm2.snapshot.mockClear();
   health.checkHealth.mockClear();
   nginx.readNew.mockClear();

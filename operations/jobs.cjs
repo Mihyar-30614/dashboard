@@ -59,4 +59,8 @@ function intervalJob(name, milliseconds, evaluate, { immediate = false, initialD
   } else { arm(); if (immediate) void job.run(); }
   return { ...job, async stop() { clearTimeout(initial); clearInterval(timer); await job.stop(); } };
 }
-module.exports = { trackedJob, intervalJob, writeState };
+function securityJobName(id) {
+  return id === 'local' ? 'security-watch' : 'security-watch-' + id.replaceAll('_', '-');
+}
+
+module.exports = { securityJobName, trackedJob, intervalJob, writeState };
