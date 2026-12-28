@@ -1,5 +1,5 @@
 import { NavLink, useNavigate } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Box,
@@ -19,11 +19,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { api } from "../api/client";
-import { useMe, useServers } from "../api/hooks";
+import { useMe } from "../api/hooks";
 import { hasDirty } from "../grid/savingRegistry";
 import { useToast } from "../ui/Toast";
 import ConfirmDialog from "../ui/ConfirmDialog";
-import { useFleet, type FleetApp } from "./fleet";
+import type { Fleet, FleetItem } from "./fleet";
 
 type Item = {
   slug: string;
@@ -42,9 +42,6 @@ const PRIMARY: Item[] = [
   { slug: "analytics", label: "Ask DB", Icon: Sparkles, path: "/analytics" },
 ];
 
-/** Shown to admins only; the API refuses everyone else. */
-const SERVER: Item = { slug: "server", label: "Server", Icon: ShieldCheck, path: "/server" };
-
 const STORAGE_KEY = "sidebar:collapsed";
 const NARROW = "(max-width: 900px)";
 
@@ -55,9 +52,11 @@ function initials(email: string | undefined): string {
 }
 
 export default function Sidebar({
+  fleet,
   drawerOpen,
   onCloseDrawer,
 }: {
+  fleet: Fleet;
   /** Narrow viewports show the sidebar as a drawer the shell header opens. */
   drawerOpen: boolean;
   onCloseDrawer: () => void;
@@ -71,23 +70,7 @@ export default function Sidebar({
   );
   // The drawer always shows labels; only the desktop sidebar collapses.
   const rail = collapsed && !narrow;
-  const fleet = useFleet();
-  const servers = useServers(true);
   const me = useMe();
-
-  const appItems = useMemo(
-    () =>
-      fleet.apps.map((a) => ({
-        app: a,
-        item: {
-          slug: a.slug,
-          label: a.label,
-          Icon: APP_ICONS[a.icon ?? ""] ?? Box,
-          path: `/app/${a.slug}`,
-        } satisfies Item,
-      })),
-    [fleet.apps],
-  );
 
   useEffect(() => {
     const mq = window.matchMedia(NARROW);
@@ -145,7 +128,6 @@ export default function Sidebar({
   }
 
   const email = me.data?.email;
-  const upCount = fleet.apps.filter((a) => a.state === "ok").length;
 
   return (
     <>
@@ -183,26 +165,27 @@ export default function Sidebar({
             {PRIMARY.map((it) => (
               <NavItem key={it.slug} item={it} rail={rail} />
             ))}
-            {me.data?.is_admin && (servers.data?.map(host =>
-              <NavItem key={host.id} item={{ ...SERVER, slug: host.screen, label: host.label, path: host.url, end: true }} rail={rail} />
-            ) ?? <NavItem item={SERVER} rail={rail} />)}
           </div>
 
-          {appItems.length > 0 && (
-            <div className="sidebar__group">
+          {[fleet.servers, fleet.apps].map(group => group && group.items.length > 0 && (
+            <div className="sidebar__group" key={group.label}>
               {!rail && (
                 <div className="sidebar__label">
-                  <span>Apps</span>
-                  <span className={`sidebar__label-meta is-${fleet.worst}`}>
-                    {upCount}/{fleet.total} up
+                  <span>{group.label}</span>
+                  <span className={`sidebar__label-meta is-${group.worst}`}>
+                    {group.error ? "Unavailable" : `${group.up}/${group.items.length} up`}
                   </span>
                 </div>
               )}
-              {appItems.map(({ app, item }) => (
-                <NavItem key={item.slug} item={item} rail={rail} app={app} />
+              {group.items.map(entry => (
+                <NavItem key={entry.path} rail={rail} entry={entry} item={{
+                  slug: entry.path, path: entry.path, label: entry.label,
+                  Icon: group.label === "Servers" ? ShieldCheck : APP_ICONS[entry.icon ?? ""] ?? Box,
+                  end: group.label === "Servers",
+                }} />
               ))}
             </div>
-          )}
+          ))}
         </nav>
 
         <div className="sidebar__foot">
@@ -282,27 +265,27 @@ export default function Sidebar({
   );
 }
 
-function NavItem({ item, rail, app }: { item: Item; rail: boolean; app?: FleetApp }) {
+function NavItem({ item, rail, entry }: { item: Item; rail: boolean; entry?: FleetItem }) {
   const Icon = item.Icon;
   return (
     <NavLink
       to={item.path}
       end={item.end}
       className={({ isActive }) => "sidebar__item" + (isActive ? " is-active" : "")}
-      title={rail ? (app ? `${item.label} · ${app.detail}` : item.label) : app?.detail}
+      title={rail ? (entry ? `${item.label} · ${entry.detail}` : item.label) : entry?.detail}
     >
       <span className="sidebar__icon" aria-hidden>
         <Icon size={16} strokeWidth={1.7} />
-        {app && rail && <span className={`sidebar__badge is-${app.state}`} />}
+        {entry && rail && <span className={`sidebar__badge is-${entry.state}`} />}
       </span>
       {!rail && <span className="sidebar__text">{item.label}</span>}
-      {app && !rail && (
-        <span className={`sidebar__status is-${app.state}`}>
+      {entry && !rail && (
+        <span className={`sidebar__status is-${entry.state}`}>
           <span className="sidebar__ms">
-            {app.latencyMs == null ? "down" : `${app.latencyMs}ms`}
+            {entry.state === "bad" ? "down" : entry.latencyMs == null ? "—" : `${entry.latencyMs}ms`}
           </span>
           <span className="sidebar__led" aria-hidden />
-          <span className="sr-only">{app.detail}</span>
+          <span className="sr-only">{entry.detail}</span>
         </span>
       )}
     </NavLink>

@@ -1,3 +1,4 @@
+import { recordCheck } from "@server/security/status.js";
 import { hosts, withHost, query } from '@server/security/hosts.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
@@ -60,6 +61,11 @@ it('isolates host events, cached results and layouts, and exposes only safe host
     const status = await agent.get(`/api/servers/${id}/status`).expect(200);
     expect(status.body).toEqual({ status: "pending", lastSeen: null, seconds: 60, resources: null, issues: [] });
     expect(list.body.find(h => h.id === id)).toEqual({ id, label: 'Remote', screen, url: host.url });
+    recordCheck(host, { checkMs: 12, issues: ["Security snapshot is stale"] });
+    const overview = await agent.get("/api/servers?status=1").expect(200);
+    expect(overview.body.find(h => h.id === id)).toEqual({
+      id, label: "Remote", screen, url: host.url, status: "degraded", checkMs: 12, issues: ["Security snapshot is stale"],
+    });
     expect((await agent.get('/api/metrics/srv_logins?server=unknown')).status).toBe(400);
     await withHost(id, () => query("INSERT INTO security_events (at, kind, ip) VALUES (now(), 'ssh_login', '10.0.0.5')"));
     expect((await agent.get('/api/metrics/srv_logins?server=' + id)).body.data.sources).toHaveLength(1);
@@ -67,7 +73,7 @@ it('isolates host events, cached results and layouts, and exposes only safe host
     expect((await agent.put('/api/layouts/' + screen).send({ layout: [] })).status).toBe(200);
     expect((await agent.get('/api/layouts/server')).body.layout).toHaveLength(6);
     await dbPool.query('UPDATE users SET is_admin = false');
-    for (const url of ['/api/servers', '/api/layouts/' + screen, '/api/metrics/srv_logins?server=' + id])
+    for (const url of ['/api/servers', '/api/servers?status=1', '/api/layouts/' + screen, '/api/metrics/srv_logins?server=' + id])
       expect((await agent.get(url)).status).toBe(403);
   } finally {
     hosts.delete(id);

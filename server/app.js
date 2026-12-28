@@ -56,8 +56,14 @@ export function buildApp() {
   app.use("/api/auth", authRoutes);
   app.use("/api/invites", invitesRoutes);
   app.use("/api/widgets", widgetsRoutes);
-  app.get("/api/servers", requireAuth, requireAdmin, (_req, res) => {
-    res.json([...hosts.values()].map(({ id, label, screen, url }) => ({ id, label, screen, url })));
+  app.get("/api/servers", requireAuth, requireAdmin, (req, res) => {
+    res.set("Cache-Control", "no-store").json([...hosts.values()].map(host => {
+      const { id, label, screen, url } = host;
+      const info = { id, label, screen, url };
+      if (req.query.status !== "1") return info;
+      const { status, issues, checkMs } = hostStatus(host);
+      return { ...info, status, issues, checkMs: checkMs ?? null };
+    }));
   });
   app.get("/api/servers/:id/status", requireAuth, requireAdmin, (req, res) => {
     const host = hosts.get(req.params.id);

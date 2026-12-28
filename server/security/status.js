@@ -9,6 +9,7 @@ export function recordCheck(host, sample, now = Date.now()) {
   const state = {
     failures,
     checkedAt: now,
+    checkMs: sample?.checkMs ?? null,
     lastSeen: sample ? now : last?.lastSeen ?? null,
     previous: sample?.counters ?? null,
     resources: sample ? summarizeResources(last?.previous, sample.counters, sample.disks) : last?.resources ?? null,
@@ -27,5 +28,5 @@ export function hostStatus(host, now = Date.now()) {
     : failures >= OFFLINE_AFTER ? "offline"
     : failures > 0 ? "retrying"
     : issues.length ? "degraded" : "online";
-  return { status, seconds, checkedAt, failures, lastSeen, resources, issues };
+  return { status, seconds, checkedAt, failures, lastSeen, resources, issues, checkMs: status === "stale" ? null : state.checkMs };
 }

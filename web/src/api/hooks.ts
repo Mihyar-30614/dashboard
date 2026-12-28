@@ -37,16 +37,21 @@ export function useMe() {
   });
 }
 
-export type Host = { id: string; label: string; screen: string; url: string };
+export type Host = {
+  id: string; label: string; screen: string; url: string;
+  status?: "pending" | "online" | "offline" | "degraded" | "retrying" | "stale";
+  issues?: string[];
+  checkMs?: number | null;
+};
 
 export function useServers(poll = false) {
   const me = useMe();
   return useQuery({
     queryKey: ["servers"],
-    queryFn: () => api.get<Host[]>("/api/servers"),
+    queryFn: () => api.get<Host[]>("/api/servers?status=1"),
     enabled: !!me.data?.is_admin,
-    staleTime: 55_000,
-    refetchInterval: poll ? 60_000 : false,
+    staleTime: METRIC_STALE_MS,
+    refetchInterval: poll ? METRIC_REFETCH_MS : false,
   });
 }
 

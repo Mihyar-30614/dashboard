@@ -83,6 +83,7 @@ export function runSecurityTick(id = "local") {
 async function watchHost() {
   const cfg = loadServerConfig();
   const issues = [];
+  const started = performance.now();
   let sample;
   if (cfg.ssh) {
     try {
@@ -101,6 +102,8 @@ async function watchHost() {
     sample = { counters: counters(cfg.interfaces), disks: readDisks(cfg.disks) };
   }
 
+  // Measure the snapshot request independently of log ingestion and email.
+  const checkMs = sample ? Math.round(performance.now() - started) : null;
   const snap = readSnapshot(cfg);
   if (!snap.data) issues.push("No security snapshot");
   else if (snap.stale) issues.push("Security snapshot is stale");
@@ -112,7 +115,7 @@ async function watchHost() {
       console.error("security_log_failed", cfg.id, e.source, e.message);
     }
   }
-  recordCheck(cfg, { ...sample, issues });
+  recordCheck(cfg, { ...sample, issues, checkMs });
   if (cfg.ssh && sample) await alertConnection("online");
   await alertNewLogins();
   if (snap.data) await alertProtection(protectionProblems(snap, cfg.expected_ports));
