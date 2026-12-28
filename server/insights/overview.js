@@ -18,7 +18,7 @@ export async function fleet() {
       `SELECT app_slug, AVG(value)::float8 AS ratio
          FROM metric_samples
         WHERE app_slug = ANY($1::text[]) AND metric = 'health_ok'
-          AND taken_at > NOW() - INTERVAL '7 days'
+          AND taken_at > NOW() - INTERVAL '168 hours'
         GROUP BY app_slug`,
       [apps.map(a => a.slug)],
     ),

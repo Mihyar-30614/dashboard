@@ -274,12 +274,43 @@ restart and check the previous frontend and API. A symlink under
 `operations/.state/rollback` keeps PM2 on that revision until the next deploy.
 The working tree stays on the candidate. A rollback uses the previous committed
 dashboard and server configuration. Host cron scripts, environment, dependencies
-and database contents remain shared. Handle migrations and dependency changes
-separately. The script rejects lockfile changes.
+and database contents remain shared. The deploy command creates the hourly
+history table if needed.
+Handle other migrations and dependency changes separately. The script rejects
+lockfile changes.
 
 ## License
 
 Private project (`"private": true` in `package.json`); add a license file if you publish or share the repo.
+
+## Metric history
+
+The Uptime widget supports 24h, 7d, 30d, 90d and 365d. In dashboard edit
+mode, use the widget settings to pin 365d. The page picker remains unchanged.
+Empty segments mean no observations. Uptime weights each recorded check
+equally, so a sparse hour has less influence than a fully sampled hour.
+
+The daily `sample-retention` job starts five minutes after startup. It keeps
+at least seven days of raw samples and moves older complete UTC hours into
+`metric_hourly` in transactions of up to 50,000 readings. Each app, metric
+and hour retains a count, decimal sum, minimum and maximum. Summaries older
+than 365 days expire. The 24h and 7d views read exact rolling windows. Longer
+views include the full starting hour and combine both tables in one query.
+History begins with the available samples. Expired readings cannot be recovered
+from this migration.
+
+For an existing database, `npm run history:migrate` creates the table without
+changing samples. The deployment script runs this automatically. For the test
+database use `node --env-file=.env.test scripts/history.mjs migrate` with
+the test connection settings. Fresh databases include the table in `schema.sql`.
+
+Before first compaction, keep a verified backup. Once the updated API is
+healthy, either wait for the scheduled job or run `npm run history:compact`.
+Interrupted runs resume from remaining raw rows. Per-check timestamps and
+values for compacted hours require the pre-compaction backup to restore.
+Older API releases and custom queries that read only `metric_samples` will
+see only recent data. PostgreSQL can reuse freed space after vacuuming, so
+the on-disk file size may stay unchanged.
 
 ## Scheduled work
 

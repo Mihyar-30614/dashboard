@@ -31,6 +31,8 @@ npm run build
 node --check server/index.js
 node --check server/start.js
 node operations/probe.cjs web-prod
+# Additive only. The old API can still use raw samples during rollback.
+npm run history:migrate
 
 # Prepare the rollback runtime before touching the live bundle. Its own
 # configuration comes from the previous revision. Shared state stays in place.

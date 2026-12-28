@@ -19,6 +19,8 @@
     "test:watch": "concurrently -n server,web -c blue,green \"npm run test:watch -w server\" \"npm run test:watch -w web\"",
     "test:e2e": "npm run test:e2e -w web",
     "config:check": "node scripts/check-config.js",
+    "history:migrate": "node scripts/history.mjs migrate",
+    "history:compact": "node scripts/history.mjs compact",
     "backup:verify": "bash operations/verify-backup.sh",
     "deploy": "bash operations/release.sh",
     "jobs:cron": "node operations/cli.cjs cron",

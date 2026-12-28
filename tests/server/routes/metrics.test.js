@@ -147,6 +147,17 @@ describe('GET /api/metrics/:kind', () => {
     expect(res.body.data.buckets).toHaveLength(48);
   });
 
+  it('reports yearly uptime from hourly history, weighted by checks', async () => {
+    const { dbPool } = await import('@server/db.js');
+    await dbPool.query(`INSERT INTO metric_hourly VALUES
+      ('sportly', 'health_ok', date_trunc('hour', now()) - interval '180 days', 20, 19, 0, 1)`);
+    const res = await agent.get('/api/metrics/uptime?app=sportly&range=365d').expect(200);
+    expect(res.body.data.hours).toBe(8760);
+    expect(res.body.data.buckets.filter(b => b.samples)).toEqual([
+      expect.objectContaining({ samples: 20, ratio: 0.95 }),
+    ]);
+  });
+
   it('uptime accepts the page 90d range', async () => {
     const res = await agent.get('/api/metrics/uptime?app=sportly&range=90d');
     expect(res.status).toBe(200);

@@ -1,4 +1,5 @@
 import jobs from "../operations/jobs.cjs";
+import { compactHistory } from "./history.js";
 import { query } from "./db.js";
 import { loadApps } from "./config.js";
 import { processStatus, healthStatus } from "./monitoring.js";
@@ -10,7 +11,6 @@ import { trimSecurity } from "./security/ingest.js";
 const TICK_MS = 30_000;
 const TRIM_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const TRIM_INITIAL_DELAY_MS = 5 * 60 * 1000;
-const SAMPLE_RETENTION_DAYS = 90;
 
 let timer;
 let trimJob;
@@ -59,9 +59,7 @@ export async function runTick() {
 }
 
 async function trimOld() {
-  await query(
-    `DELETE FROM metric_samples WHERE taken_at < NOW() - INTERVAL '${SAMPLE_RETENTION_DAYS} days'`,
-  );
+  await compactHistory();
   await trimSecurity();
 }
 

@@ -17,11 +17,11 @@ test('Dashboard poller preserves cadence, prevents overlap and cancels retention
   // Run the real poller and runtime with only its external collectors/database replaced.
   for (const name of ['server/collectors', 'server/security', 'operations']) fs.mkdirSync(path.join(directory, name), { recursive: true });
   fs.writeFileSync(path.join(directory, 'package.json'), '{"type":"module"}');
-  for (const name of ['poller.js', 'monitoring.js', 'cache.js']) {
+  for (const name of ['poller.js', 'history.js', 'monitoring.js', 'cache.js']) {
     fs.copyFileSync(path.resolve(__dirname, '../server', name), path.join(directory, 'server', name));
   }
   fs.copyFileSync(path.join(__dirname, 'jobs.cjs'), path.join(directory, 'operations/jobs.cjs'));
-  fs.writeFileSync(path.join(directory, 'server/db.js'), 'export const calls=[]; export async function query(sql) { calls.push(sql); return {}; }');
+  fs.writeFileSync(path.join(directory, 'server/db.js'), 'export const calls=[]; export async function query(sql) { calls.push(sql); return {rows:[{ moved:0 }],rowCount:0}; }');
   fs.writeFileSync(path.join(directory, 'server/config.js'), 'export const loadApps=()=>({one:{slug:"one",health_url:"fixture"}});');
   fs.writeFileSync(path.join(directory, 'server/alerts.js'), 'export async function handleHealthSample() {}');
   fs.writeFileSync(path.join(directory, 'server/collectors/pm2.js'), 'export async function snapshot() { return {}; }');
@@ -48,7 +48,8 @@ test('Dashboard poller preserves cadence, prevents overlap and cancels retention
   assert.deepEqual(security.ticks, { local: 1, other_host: 2 });
   t.mock.timers.tick(270000);
   await new Promise(setImmediate);
-  assert.equal(calls.filter(sql => sql.startsWith('DELETE')).length, 1);
+  assert.equal(calls.filter(sql => sql.includes('INSERT INTO metric_hourly')).length, 1);
+  assert.equal(calls.filter(sql => sql.startsWith('DELETE FROM metric_hourly')).length, 1);
   await poller.stopPoller();
   assert.deepEqual(security.ticks, { local: 2, other_host: 3 }); // at start, then once more: overlapping runs are skipped
   const before = calls.length;

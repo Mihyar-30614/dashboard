@@ -4,7 +4,7 @@ import { getAppPool } from "../appPools.js";
 import { loadApps } from "../config.js";
 import { metricsCache } from "../cache.js";
 import { observations, processStatus, healthStatus } from "../monitoring.js";
-import { query } from "../db.js";
+import { uptimeHistory } from "../history.js";
 import { KIND_INDEX, handlers } from "../widgets/registry.js";
 import { traffic, resetTraffic } from "../insights/traffic.js";
 import { hosts, withHost } from "../security/hosts.js";
@@ -47,32 +47,7 @@ const KINDS = {
     (await processStatus())[appCfg.pm2_name] || { status: "unknown" },
   traffic: ({ appCfg }) => traffic(appCfg),
   app_status: appStatus,
-  uptime: async ({ params, appCfg }) => {
-    const hours = { "24h": 24, "7d": 168, "30d": 720, "90d": 2160 }[params.range] || 168;
-    const BUCKETS = 48;
-    const { rows } = await query(
-      `WITH samples AS (
-         SELECT width_bucket(
-                  extract(epoch FROM taken_at),
-                  extract(epoch FROM NOW() - $2::int * INTERVAL '1 hour'),
-                  extract(epoch FROM NOW()),
-                  $3::int
-                ) AS bucket,
-                value
-           FROM metric_samples
-          WHERE app_slug = $1 AND metric = 'health_ok'
-            AND taken_at >= NOW() - $2::int * INTERVAL '1 hour'
-       )
-       SELECT g AS bucket,
-              AVG(s.value)::float8 AS ratio,
-              COUNT(s.value)::int AS samples
-         FROM generate_series(1, $3::int) g
-         LEFT JOIN samples s ON s.bucket = g
-        GROUP BY g ORDER BY g`,
-      [appCfg.slug, hours, BUCKETS],
-    );
-    return { hours, buckets: rows };
-  },
+  uptime: ({ params, appCfg }) => uptimeHistory(appCfg.slug, params.range),
 
   ...handlers,
 
