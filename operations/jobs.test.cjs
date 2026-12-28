@@ -139,6 +139,11 @@ if (fs.existsSync(path.join(__dirname, 'backup.cjs'))) {
       assert.deepEqual(fs.readdirSync(directory), [path.basename(old)]);
       assert.equal(fs.readFileSync(old, 'utf8'), 'previous');
     }
+    await assert.rejects(backupDatabase({
+      directory, prefix: 'fixture', keep: 1, spawnDump: dump(0, 'incomplete'),
+      verify: async () => { throw new Error('restore failed'); },
+    }), /restore failed/);
+    assert.deepEqual(fs.readdirSync(directory), [path.basename(old)]);
     const outside = path.join(directory, 'unrelated.sql'); fs.writeFileSync(outside, 'keep');
     const link = path.join(directory, 'fixture_backup_link.sql.gz'); fs.symlinkSync(outside, link);
     const file = await backupDatabase({ directory, prefix: 'fixture', keep: 1, spawnDump: dump(0, 'SELECT 1;\n') });

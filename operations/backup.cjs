@@ -6,7 +6,7 @@ const { Transform } = require('node:stream');
 const { createGzip } = require('node:zlib');
 const { pipeline } = require('node:stream/promises');
 
-async function backupDatabase({ directory, prefix, env = process.env, keep = 14, spawnDump = spawn }) {
+async function backupDatabase({ directory, prefix, env = process.env, keep = 14, spawnDump = spawn, verify }) {
   if (!Number.isInteger(keep) || keep < 1 || !/^[a-z]+$/.test(prefix)) throw new Error('Invalid backup policy');
   await fs.promises.mkdir(directory, { recursive: true, mode: 0o700 });
   const filename = `${prefix}_backup_${new Date().toISOString().replace(/[:.]/g, '-')}_${randomUUID()}.sql.gz`;
@@ -28,6 +28,7 @@ async function backupDatabase({ directory, prefix, env = process.env, keep = 14,
     try { await Promise.all([exit, copy]); }
     catch (error) { child.kill(); await Promise.allSettled([exit, copy]); throw error; }
     if (!bytes) throw new Error('Empty database dump');
+    if (verify) await verify(temporary);
     await fs.promises.rename(temporary, file);
   } finally { await fs.promises.rm(temporary, { force: true }); }
   // Only prune this app's complete archives after successfully publishing a dump.

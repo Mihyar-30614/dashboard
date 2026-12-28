@@ -255,7 +255,27 @@ probing, open ports and upkeep. Settings are in `servers/local.json`. Add a port
 | `npm run test:watch` | Vitest watch (server + web) |
 | `npm run test:e2e` | Playwright E2E |
 
-Automate syncing **`web/dist`** into **`web-prod/`** with whatever fits your hosts (cron, systemd, etc.).
+### Deploy to the existing dashboard host
+
+Run `npm run deploy -- --previous <live-commit>` from a clean, committed
+checkout the first time. Supply the revision currently serving production.
+Subsequent runs use `npm run deploy` and the saved live revision. Supply
+`--previous` again after an out-of-band release.
+
+This command targets the existing single PM2 process named `dashboard` running
+`server/index.js` in production with polling enabled. It uses localhost on
+`PORT` (default 4010), Git, flock, tar and rsync. It validates configuration,
+builds the UI and checks the running release before changing files. It saves
+the previous application code and live frontend, syncs the build, restarts PM2
+and checks API health, HTML, entry assets and successful polling by the new PID.
+
+On failure the command exits unsuccessfully after attempting to restore,
+restart and check the previous frontend and API. A symlink under
+`operations/.state/rollback` keeps PM2 on that revision until the next deploy.
+The working tree stays on the candidate. A rollback uses the previous committed
+dashboard and server configuration. Host cron scripts, environment, dependencies
+and database contents remain shared. Handle migrations and dependency changes
+separately. The script rejects lockfile changes.
 
 ## License
 
@@ -275,13 +295,20 @@ The prepared user-cron block adds a **local-only** database backup at **03:40
 America/Halifax**. `scripts/backup.sh` loads the app's DB settings through the new
 backup runner, writes private compressed SQL under `backups/database/`, and keeps
 14 successful dumps. `BACKUP_DIR` still overrides the shell helper's destination;
-cron uses the default. Backups are published only after dumping and compression
-succeed. Restore with `gzip -dc archive.sql.gz | psql ...` into a separate database.
+cron uses the default. Before publication the job restores the compressed dump
+in a private temporary PostgreSQL cluster with TCP disabled. It checks the
+dump footer, SQL execution and the users, layouts, metric samples and security
+events tables. A failed check fails the job and leaves earlier archives intact.
+
+Run `npm run backup:verify` to retest the newest archive, or
+`npm run backup:verify -- /path/to/trusted.sql.gz` for a specific trusted
+dashboard dump. The verifier executes SQL as the temporary cluster administrator.
+Use an unprivileged Linux account with PostgreSQL 16, pgvector and room for the
+restored database in `/tmp`. The default binary directory is
+`/usr/lib/postgresql/16/bin` and can be set with `VERIFY_PG_BIN`. The temporary
+roles `seer_app` and `seer_query` match the dashboard's grants.
 No offsite job, upload backup or configuration backup is added.
 
 Use `npm run jobs:cron`, `jobs:install`, `jobs:check`, and `jobs:test` to preview,
 install, inspect and test scheduled work. Five-minute checks report job failures
-or stale execution; daily rotation bounds managed runner logs. Run the host rollout
-`/mnt/storage/apps/standardize-jobs.sh` to activate; the parent `APPS_AND_PORTS.md`
-describes the shared policy. Installation and PM2 restart remain unverified in the
-restricted implementation session.
+or stale execution; daily rotation bounds managed runner logs. The existing database cron job picks up the verifier automatically.
