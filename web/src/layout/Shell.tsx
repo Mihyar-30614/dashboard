@@ -1,9 +1,10 @@
 import { Outlet, useLocation } from "react-router-dom";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Menu } from "lucide-react";
 import Sidebar from "./Sidebar";
 import FleetBar from "./FleetBar";
 import { useFleet } from "./fleet";
+import AppSplash from "../ui/AppSplash";
 import "./shell.css";
 
 function useNow() {
@@ -30,6 +31,9 @@ export default function Shell() {
   const fleet = useFleet();
   const loc = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // The splash stays up until the first page is ready. Later pages load inside the shell.
+  const firstLocation = useRef(loc.key).current;
+  const loading = loc.key === firstLocation ? <AppSplash /> : <div role="status">Loading…</div>;
 
   // A drawer link changes the route; close the drawer behind it.
   useEffect(() => setDrawerOpen(false), [loc.pathname]);
@@ -53,7 +57,7 @@ export default function Shell() {
           <Clock updatedAt={fleet.updatedAt} />
         </header>
         <main className="shell-main">
-          <Suspense fallback={<div role="status">Loading…</div>}><Outlet /></Suspense>
+          <Suspense fallback={loading}><Outlet /></Suspense>
         </main>
       </div>
     </div>

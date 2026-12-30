@@ -15,15 +15,82 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Observatory" />
     <title>Observatory · Apps Dashboard</title>
+    <!-- Set the theme before the first paint, so the splash has the right colours. -->
+    <script>
+      (function () {
+        var theme = null;
+        try {
+          theme = localStorage.getItem("theme");
+        } catch (e) {}
+        if (!theme && matchMedia("(prefers-color-scheme: dark)").matches) theme = "dark";
+        if (theme) document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+    <!-- Splash styles paint before the app bundle or fonts arrive. Colours match src/theme.css. -->
+    <style>
+      .app-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: max(1.5rem, env(safe-area-inset-top)) 1.5rem max(1.5rem, env(safe-area-inset-bottom));
+        background: #f4f1ea;
+        color: #15171c;
+        text-align: center;
+      }
+      .app-splash__mark {
+        display: block;
+        width: 88px;
+        height: 88px;
+      }
+      .app-splash__name {
+        margin: 1.25rem 0 0;
+        font: italic 500 2.375rem/1.1 "Fraunces", ui-serif, Georgia, serif;
+        letter-spacing: -0.02em;
+      }
+      .app-splash__label {
+        margin: 0.75rem 0 0;
+        color: #6c6a62;
+        font: 500 0.875rem/1.5 "Inter", system-ui, sans-serif;
+      }
+      [data-theme="dark"] .app-splash {
+        background: #0b0d12;
+        color: #ece8de;
+      }
+      [data-theme="dark"] .app-splash__label {
+        color: #8a8676;
+      }
+      /* Hide underlying controls from focus and screen readers while loading. */
+      body:has(> .app-splash) {
+        overflow: hidden;
+      }
+      body:has(> .app-splash) > #root {
+        visibility: hidden;
+      }
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Loaded as "print" first, so a slow font server cannot hold back the splash. -->
     <link
       rel="stylesheet"
+      media="print"
+      onload="this.media = 'all'"
       href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,700;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"
     />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- React replaces this with the matching AppSplash while startup continues. -->
+      <div class="app-splash" role="status" aria-live="polite" aria-label="Loading Observatory">
+        <img class="app-splash__mark" src="/icon.svg" width="88" height="88" alt="" />
+        <p class="app-splash__name">Observatory</p>
+        <p class="app-splash__label">Loading…</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

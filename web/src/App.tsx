@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import Login from "./auth/Login";
 import Shell from "./layout/Shell";
 import { useMe } from "./api/hooks";
+import AppSplash from "./ui/AppSplash";
 
 const AppPage = lazy(() => import("./pages/AppPage"));
 const Overview = lazy(() => import("./pages/Overview"));
@@ -14,20 +15,14 @@ const AcceptInvite = lazy(() => import("./pages/AcceptInvite"));
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { data, isLoading } = useMe();
-  if (isLoading) return <div style={{ padding: 20 }}>Loading…</div>;
+  if (isLoading) return <AppSplash />;
   if (!data) return <Navigate to="/login" replace />;
   return <>{children}</>;
 }
 
 export default function App() {
-  useEffect(() => {
-    const t = localStorage.getItem("theme");
-    if (t) document.documentElement.dataset.theme = t;
-    else if (matchMedia("(prefers-color-scheme: dark)").matches)
-      document.documentElement.dataset.theme = "dark";
-  }, []);
   return (
-    <Suspense fallback={<div role="status" style={{ padding: 20 }}>Loading…</div>}>
+    <Suspense fallback={<AppSplash />}>
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/accept-invite" element={<AcceptInvite />} />
