@@ -411,6 +411,7 @@ export default function Analytics() {
 
         <Thread
           history={conv.history}
+          pendingId={pendingId}
           empty={
             <ThreadStart
               db={db}

@@ -2,24 +2,30 @@ import { useEffect, useRef, type ReactNode } from "react";
 import type { QA } from "../types";
 
 /** The conversation as a scrolling column of turns, or a starting point
- * when it has none. Keeps the newest turn in view as questions are asked. */
+ * when it has none. Keeps the newest turn in view as questions are asked
+ * and answered. */
 export default function Thread({
   history,
+  pendingId,
   renderTurn,
   empty,
 }: {
   history: QA[];
+  /** The turn waiting for its answer, if any. */
+  pendingId: string | null;
   renderTurn: (qa: QA, isLast: boolean) => ReactNode;
   empty: ReactNode;
 }) {
   const lastRef = useRef<HTMLDivElement | null>(null);
   const lastId = history[history.length - 1]?.id;
+  const lastPending = lastId !== undefined && lastId === pendingId;
 
   // Bring the newest question to the top of the view, so a tall chart
-  // never pushes the question and answer out of sight.
+  // never pushes the question and answer out of sight. Scroll again when its
+  // answer lands: a pending turn is too short to reach the top.
   useEffect(() => {
     lastRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
-  }, [lastId]);
+  }, [lastId, lastPending]);
 
   return (
     <div className="an-thread">

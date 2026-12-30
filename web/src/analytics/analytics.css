@@ -13,6 +13,10 @@
   height: 100%;
   min-height: 0;
 }
+/* The composer sits at the bottom of the view, so drop the page's end space. */
+.shell-main:has(> .an) {
+  padding-bottom: 16px;
+}
 
 .an__header {
   grid-area: header;
@@ -994,6 +998,9 @@
 /* === Narrow viewport: rail becomes drawer === */
 
 @media (max-width: 899px) {
+  .shell-main:has(> .an) {
+    padding-bottom: 10px;
+  }
   .an {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
