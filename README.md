@@ -72,7 +72,7 @@ PM2 is optional; if you use it, keep an `ecosystem.config.cjs` locally (this fil
 
 ## Configuration notes
 
-- **`DASHBOARD_READER_PASSWORD`** — Password for the shared `dashboard_reader` role on app databases for monitoring and SQL widgets. Set this to the same value used in `scripts/grant-readers.sh`.
+- **`DASHBOARD_READER_PASSWORD`** — Password for the shared `dashboard_reader` role on app databases for monitoring and SQL widgets. Set this to the same value used in `scripts/grant-readers.sh`. The role cannot read credential columns (passwords, tokens, passkeys, push keys), so `SELECT *` fails on tables that have them: name the columns instead. Tables and columns added later are unreadable until you run the script again.
 - **`POLLER=off`** — Skips starting the background poller (useful for tests or API-only runs).
 
 - **`scripts/`** — `seed-admin.js`, shell helpers (`backup.sh`, `grant-readers.sh`).

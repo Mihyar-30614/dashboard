@@ -5,12 +5,14 @@ set -euo pipefail
 # Usage: RO_PASSWORD='...' ./scripts/grant-readers.sh
 # Then set the same password in .env: DASHBOARD_READER_PASSWORD
 # Requires superuser psql access.
+# Credential columns are left out (see grant-reader.sql). Run this again after an
+# app adds tables or columns that a widget needs.
 
 : "${RO_PASSWORD:?set RO_PASSWORD}"
 
 run() {
   local db="$1"
-  psql "$db" <<SQL
+  psql -X -v ON_ERROR_STOP=1 "$db" <<SQL
 DO \$\$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='dashboard_reader') THEN
@@ -22,9 +24,8 @@ END
 \$\$;
 GRANT CONNECT ON DATABASE $db TO dashboard_reader;
 GRANT USAGE ON SCHEMA public TO dashboard_reader;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO dashboard_reader;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO dashboard_reader;
 SQL
+  psql -X -v ON_ERROR_STOP=1 --single-transaction -d "$db" -f "$HERE/grant-reader.sql"
 }
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
