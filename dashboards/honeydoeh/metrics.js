@@ -1,28 +1,33 @@
-// Shopping items carry a line price (quantity is almost always 1) and the
-// date they were ticked off in bought_at. Receipt scans add tax lines as
-// items; they count toward spend but are not "products" for price tracking.
-const SPEND = `status = 'done' AND price IS NOT NULL AND bought_at IS NOT NULL`;
+// Spending comes from purchase records, as in HoneyDoEh's own report, not from
+// shopping items, which can be renamed or deleted after they are bought.
+// line_total is unit_price x quantity rounded to cents, and purchased_on is a
+// calendar day. Currencies are never converted, so only CAD counts. Receipt
+// scans add tax lines; they count toward spend but are not "products" for
+// price tracking.
+const PURCHASED = `purchase_lines l JOIN purchases pu ON pu.id = l.purchase_id`;
+const SPEND = `pu.currency = 'CAD' AND l.line_total IS NOT NULL
+          AND pu.purchased_on < date_trunc('month', LOCALTIMESTAMP) + INTERVAL '1 month'`;
 
 export async function spend(pool) {
   const [{ rows: [t] }, { rows: cats }] = await Promise.all([
     pool.query(
       `SELECT
-         COALESCE(SUM(price) FILTER (WHERE bought_at >= date_trunc('month', NOW())), 0)::float8 AS mtd,
-         COALESCE(SUM(price) FILTER (WHERE bought_at >= date_trunc('month', NOW()) - INTERVAL '1 month'
-                                       AND bought_at < NOW() - INTERVAL '1 month'), 0)::float8 AS last_month_same_day,
-         COALESCE(SUM(price) FILTER (WHERE bought_at >= date_trunc('month', NOW()) - INTERVAL '1 month'
-                                       AND bought_at < date_trunc('month', NOW())), 0)::float8 AS last_month,
-         (COALESCE(SUM(price) FILTER (WHERE bought_at >= date_trunc('month', NOW()) - INTERVAL '3 months'
-                                        AND bought_at < date_trunc('month', NOW())), 0) / 3.0)::float8 AS avg_3m,
-         COUNT(*) FILTER (WHERE bought_at >= date_trunc('month', NOW()))::int AS items_mtd
-         FROM shopping_items WHERE ${SPEND}`,
+         COALESCE(SUM(l.line_total) FILTER (WHERE pu.purchased_on >= date_trunc('month', LOCALTIMESTAMP)), 0)::float8 AS mtd,
+         COALESCE(SUM(l.line_total) FILTER (WHERE pu.purchased_on >= date_trunc('month', LOCALTIMESTAMP) - INTERVAL '1 month'
+                                              AND pu.purchased_on <= CURRENT_DATE - INTERVAL '1 month'), 0)::float8 AS last_month_same_day,
+         COALESCE(SUM(l.line_total) FILTER (WHERE pu.purchased_on >= date_trunc('month', LOCALTIMESTAMP) - INTERVAL '1 month'
+                                              AND pu.purchased_on < date_trunc('month', LOCALTIMESTAMP)), 0)::float8 AS last_month,
+         (COALESCE(SUM(l.line_total) FILTER (WHERE pu.purchased_on >= date_trunc('month', LOCALTIMESTAMP) - INTERVAL '3 months'
+                                               AND pu.purchased_on < date_trunc('month', LOCALTIMESTAMP)), 0) / 3.0)::float8 AS avg_3m,
+         COUNT(*) FILTER (WHERE pu.purchased_on >= date_trunc('month', LOCALTIMESTAMP))::int AS items_mtd
+         FROM ${PURCHASED} WHERE ${SPEND}`,
     ),
     pool.query(
-      `SELECT COALESCE(category, 'Other') AS category,
-              SUM(price) FILTER (WHERE bought_at >= date_trunc('month', NOW()))::float8 AS mtd,
-              (SUM(price) FILTER (WHERE bought_at < date_trunc('month', NOW())) / 3.0)::float8 AS avg_3m
-         FROM shopping_items
-        WHERE ${SPEND} AND bought_at >= date_trunc('month', NOW()) - INTERVAL '3 months'
+      `SELECT l.category,
+              SUM(l.line_total) FILTER (WHERE pu.purchased_on >= date_trunc('month', LOCALTIMESTAMP))::float8 AS mtd,
+              (SUM(l.line_total) FILTER (WHERE pu.purchased_on < date_trunc('month', LOCALTIMESTAMP)) / 3.0)::float8 AS avg_3m
+         FROM ${PURCHASED}
+        WHERE ${SPEND} AND pu.purchased_on >= date_trunc('month', LOCALTIMESTAMP) - INTERVAL '3 months'
         GROUP BY 1 ORDER BY 2 DESC NULLS LAST`,
     ),
   ]);
@@ -34,7 +39,7 @@ export async function spend(pool) {
 }
 
 // Receipt lines that aren't products, or whose "price" isn't comparable.
-const NOT_PRODUCTS = `lower(name) !~ '(tax|hst|gst|pst|deposit|discount|coupon|bag fee|fee$)'`;
+const NOT_PRODUCTS = `lower(l.name) !~ '(tax|hst|gst|pst|deposit|discount|coupon|bag fee|fee$)'`;
 
 export async function priceCreep(pool) {
   // Compare the average of the first two buys with the last two, so one odd
@@ -42,23 +47,23 @@ export async function priceCreep(pool) {
   // always a different size or brand under the same name, so they're dropped.
   const { rows } = await pool.query(
     `WITH buys AS (
-       SELECT lower(trim(name)) AS key, name, bought_at,
-              price / GREATEST(COALESCE(quantity, 1), 1) AS unit
-         FROM shopping_items
-        WHERE ${SPEND} AND price > 0 AND COALESCE(category, '') <> 'Tax' AND ${NOT_PRODUCTS}
-          AND bought_at > NOW() - INTERVAL '18 months'
+       SELECT lower(trim(l.name)) AS key, l.name, l.unit_price AS unit,
+              pu.purchased_on, l.created_at, l.id
+         FROM ${PURCHASED}
+        WHERE ${SPEND} AND l.unit_price > 0 AND l.category <> 'Tax' AND ${NOT_PRODUCTS}
+          AND pu.purchased_on > LOCALTIMESTAMP - INTERVAL '18 months'
      ), ranked AS (
-       SELECT key, name, unit, bought_at,
-              ROW_NUMBER() OVER (PARTITION BY key ORDER BY bought_at) AS first_rank,
-              ROW_NUMBER() OVER (PARTITION BY key ORDER BY bought_at DESC) AS last_rank,
+       SELECT key, name, unit, purchased_on,
+              ROW_NUMBER() OVER (PARTITION BY key ORDER BY purchased_on, created_at, id) AS first_rank,
+              ROW_NUMBER() OVER (PARTITION BY key ORDER BY purchased_on DESC, created_at DESC, id DESC) AS last_rank,
               COUNT(*) OVER (PARTITION BY key) AS n
          FROM buys
      )
      SELECT MAX(name) FILTER (WHERE last_rank = 1) AS name,
             AVG(unit) FILTER (WHERE first_rank <= 2)::float8 AS first_price,
             AVG(unit) FILTER (WHERE last_rank <= 2)::float8 AS last_price,
-            to_char(MIN(bought_at), 'YYYY-MM-DD') AS first_at,
-            to_char(MAX(bought_at), 'YYYY-MM-DD') AS last_at,
+            to_char(MIN(purchased_on), 'YYYY-MM-DD') AS first_at,
+            to_char(MAX(purchased_on), 'YYYY-MM-DD') AS last_at,
             MAX(n)::int AS times
        FROM ranked WHERE n >= 4
       GROUP BY key`,
@@ -79,17 +84,17 @@ export async function todoFlow(pool) {
        )
        SELECT to_char(w, 'YYYY-MM-DD') AS week,
               (SELECT COUNT(*) FROM todos WHERE created_at >= w AND created_at < w + INTERVAL '1 week')::int AS created,
-              (SELECT COUNT(*) FROM todos WHERE completed AND completed_at >= w AND completed_at < w + INTERVAL '1 week')::int AS completed
+              (SELECT COUNT(*) FROM todos WHERE status = 'done' AND completed_at >= w AND completed_at < w + INTERVAL '1 week')::int AS completed
          FROM weeks ORDER BY w`,
     ),
     pool.query(
-      `SELECT COUNT(*) FILTER (WHERE NOT t.completed)::int AS open,
-              COUNT(*) FILTER (WHERE NOT t.completed AND t.due_at < NOW())::int AS overdue,
-              COUNT(*) FILTER (WHERE NOT t.completed AND t.due_at >= NOW() AND t.due_at < NOW() + INTERVAL '7 days')::int AS due_week,
-              COUNT(*) FILTER (WHERE NOT t.completed AND t.priority = 'high')::int AS open_high,
+      `SELECT COUNT(*) FILTER (WHERE t.status <> 'done')::int AS open,
+              COUNT(*) FILTER (WHERE t.status <> 'done' AND t.due_at < NOW())::int AS overdue,
+              COUNT(*) FILTER (WHERE t.status <> 'done' AND t.due_at >= NOW() AND t.due_at < NOW() + INTERVAL '7 days')::int AS due_week,
+              COUNT(*) FILTER (WHERE t.status <> 'done' AND t.priority = 'high')::int AS open_high,
               (PERCENTILE_CONT(0.5) WITHIN GROUP (
                  ORDER BY EXTRACT(EPOCH FROM (t.completed_at - t.created_at)) / 86400
-               ) FILTER (WHERE t.completed AND t.completed_at > NOW() - INTERVAL '90 days'))::float8 AS median_days
+               ) FILTER (WHERE t.status = 'done' AND t.completed_at > NOW() - INTERVAL '90 days'))::float8 AS median_days
          FROM todos t
          JOIN projects p ON p.id = t.project_id
         WHERE NOT t.archived AND NOT p.archived AND p.deleted_at IS NULL`,
@@ -130,7 +135,7 @@ export async function week({ pool, cfg, settle }) {
       pool.query(
         `SELECT t.title, t.due_at AS at, t.priority
            FROM todos t JOIN projects p ON p.id = t.project_id
-          WHERE NOT t.completed AND NOT t.archived AND NOT p.archived AND p.deleted_at IS NULL
+          WHERE t.status <> 'done' AND NOT t.archived AND NOT p.archived AND p.deleted_at IS NULL
             AND t.due_at BETWEEN NOW() AND NOW() + INTERVAL '7 days'`,
       ),
     ).then((r) => {
