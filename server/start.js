@@ -3,6 +3,9 @@ import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+if (process.env.NODE_ENV === "test") {
+  dotenv.config({ path: path.resolve(__dirname, "../.env.test") });
+}
 dotenv.config({ path: path.resolve(__dirname, "../.env") });
 
 const { watchConfig } = await import("./reload.js");
