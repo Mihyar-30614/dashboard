@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 root=$(cd "$(dirname "$0")/.." && pwd)
-bin=${VERIFY_PG_BIN:-/usr/lib/postgresql/16/bin}
+bin=${VERIFY_PG_BIN:-/usr/lib/postgresql/18/bin}
 archive=${1:-}
 if [[ -z $archive ]]; then
   for file in "${BACKUP_DIR:-$root/backups/database}"/dashboard_backup_*.sql.gz; do
@@ -25,7 +25,8 @@ unset PGSERVICE PGHOSTADDR PGOPTIONS PGPORT PGDATABASE PGPASSWORD
 "$bin/pg_ctl" -D "$work/db" -l "$work/server.log" -o "-F -c listen_addresses='' -k $work -p 5432" -w start >/dev/null
 sql=("$bin/psql" -X -q -w -v ON_ERROR_STOP=1 -h "$work" -p 5432 -U postgres -d postgres)
 "${sql[@]}" -c 'CREATE ROLE seer_app; CREATE ROLE seer_query;'
-# Newer pg_dump clients include a setting unavailable on PostgreSQL 16.
+# Newer pg_dump clients include a setting unavailable on PostgreSQL 16, which
+# VERIFY_PG_BIN can still select. Dropping it is harmless on newer versions.
 # Restrict the edit to the prologue so COPY data is always untouched.
 if ! gzip -dc -- "$archive" | awk '
     NR <= 20 && /^SET transaction_timeout = 0;$/ { next }

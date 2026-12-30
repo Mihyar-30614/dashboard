@@ -334,9 +334,9 @@ events tables. A failed check fails the job and leaves earlier archives intact.
 Run `npm run backup:verify` to retest the newest archive, or
 `npm run backup:verify -- /path/to/trusted.sql.gz` for a specific trusted
 dashboard dump. The verifier executes SQL as the temporary cluster administrator.
-Use an unprivileged Linux account with PostgreSQL 16, pgvector and room for the
+Use an unprivileged Linux account with PostgreSQL 18, pgvector and room for the
 restored database in `/tmp`. The default binary directory is
-`/usr/lib/postgresql/16/bin` and can be set with `VERIFY_PG_BIN`. The temporary
+`/usr/lib/postgresql/18/bin` and can be set with `VERIFY_PG_BIN`. The temporary
 roles `seer_app` and `seer_query` match the dashboard's grants.
 No offsite job, upload backup or configuration backup is added.
 
