@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import request from 'supertest';
+import { buildApp } from '@server/app.js';
 import { createSession, loadSession, destroySession } from '@server/auth/session.js';
 import { dbPool } from '@server/db.js';
 
@@ -33,5 +35,30 @@ describe('session', () => {
     const s = await createSession(userId, 'a');
     await destroySession(s.id);
     expect(await loadSession(s.id)).toBeNull();
+  });
+
+  it('renews an old session once without failing parallel requests', async () => {
+    const userId = await makeUser();
+    const old = await createSession(userId, 'agent-x');
+    await dbPool.query(`UPDATE sessions SET created_at = NOW() - INTERVAL '8 days' WHERE id=$1`, [old.id]);
+    const app = buildApp();
+    const name = process.env.SESSION_COOKIE_NAME || 'ds';
+    const me = (id) => request(app).get('/api/auth/me').set('Cookie', `${name}=${id}`);
+
+    const parallel = await Promise.all([me(old.id), me(old.id), me(old.id)]);
+    const late = await me(old.id);
+    expect([...parallel, late].map((r) => r.status)).toEqual([200, 200, 200, 200]);
+
+    const cookies = [...parallel, late].flatMap((r) => r.headers['set-cookie'] ?? []);
+    expect(cookies).toHaveLength(1);
+    const renewed = cookies[0].split(';')[0].split('=')[1];
+    expect(renewed).not.toBe(old.id);
+    expect((await me(renewed)).status).toBe(200);
+
+    const { rows } = await dbPool.query(
+      `SELECT id, user_agent, expires_at < NOW() + INTERVAL '2 minutes' AS ending FROM sessions`);
+    expect(rows).toHaveLength(2);
+    expect(rows.find((r) => r.id === old.id).ending).toBe(true);
+    expect(rows.find((r) => r.id === renewed)).toMatchObject({ ending: false, user_agent: 'agent-x' });
   });
 });
