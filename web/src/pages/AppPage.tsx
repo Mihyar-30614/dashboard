@@ -4,6 +4,12 @@ import PageHeader from "../ui/PageHeader";
 
 export default function AppPage() {
   const { slug = "" } = useParams();
+  // One board per app: without the key, the time range and layout of the app
+  // you leave would carry over to the next one.
+  return <Board key={slug} slug={slug} />;
+}
+
+function Board({ slug }: { slug: string }) {
   const { apps, grid, palette, toolbar } = useLayoutPage({
     screen: slug,
     dirtyKey: `app:${slug}`,
