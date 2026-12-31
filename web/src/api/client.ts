@@ -1,3 +1,5 @@
+import { checkConnection, deviceOffline, OFFLINE_CHANGE_MESSAGE } from "../lib/connection";
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -12,11 +14,15 @@ async function request<T>(
   path: string,
   body?: unknown,
 ): Promise<T> {
+  if (method !== "GET" && deviceOffline()) throw new ApiError(0, OFFLINE_CHANGE_MESSAGE);
   const res = await fetch(path, {
     method,
     credentials: "include",
     headers: body ? { "content-type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
+  }).catch((error) => {
+    void checkConnection();
+    throw error;
   });
   if (res.status === 401) {
     if (location.pathname !== "/login")

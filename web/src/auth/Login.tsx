@@ -18,7 +18,7 @@ export default function Login() {
       await api.post("/api/auth/login", { email, password });
       nav(sp.get("next") || "/");
     } catch (e: any) {
-      setErr(e.status === 401 ? "Invalid credentials" : "Login failed");
+      setErr(e.status === 401 ? "Invalid credentials" : e.status === 0 ? e.message : "Login failed");
     } finally {
       setBusy(false);
     }

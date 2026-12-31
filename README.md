@@ -77,6 +77,12 @@ PM2 is optional; if you use it, keep an `ecosystem.config.cjs` locally (this fil
 
 - **`scripts/`** — `seed-admin.js`, shell helpers (`backup.sh`, `grant-readers.sh`).
 
+## Offline use
+
+The installed app opens without a connection and never signs anybody out for lack of one. It shows live data only:
+offline it says so instead of showing old numbers, and loads by itself when the connection returns. A page already
+open stays on screen. `web/src/lib/connection.ts` decides whether the server can be reached.
+
 ## Tests
 
 Server tests use a separate test database. Copy the example env before running:

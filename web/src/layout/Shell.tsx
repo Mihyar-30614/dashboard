@@ -4,7 +4,9 @@ import { Menu } from "lucide-react";
 import Sidebar from "./Sidebar";
 import FleetBar from "./FleetBar";
 import { useFleet } from "./fleet";
+import { useOffline } from "../lib/connection";
 import AppSplash from "../ui/AppSplash";
+import OfflinePanel from "../ui/OfflinePanel";
 import "./shell.css";
 
 function useNow() {
@@ -31,6 +33,10 @@ export default function Shell() {
   const fleet = useFleet();
   const loc = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Offline, the page on screen stays, but opening another would show old numbers or nothing.
+  const offline = useOffline();
+  const [openedKey, setOpenedKey] = useState(loc.key);
+  if (!offline && openedKey !== loc.key) setOpenedKey(loc.key);
   // The splash stays up until the first page is ready. Later pages load inside the shell.
   const firstLocation = useRef(loc.key).current;
   const loading = loc.key === firstLocation ? <AppSplash /> : <div role="status">Loading…</div>;
@@ -52,12 +58,17 @@ export default function Shell() {
             <Menu size={18} strokeWidth={1.8} />
           </button>
 
-          <FleetBar fleet={fleet} />
+          {/* An old "All healthy" would mislead. The empty bar keeps the clock in place. */}
+          {offline ? <div className="shell-fleet" /> : <FleetBar fleet={fleet} />}
 
           <Clock updatedAt={fleet.updatedAt} />
         </header>
         <main className="shell-main">
-          <Suspense fallback={loading}><Outlet /></Suspense>
+          {offline && openedKey !== loc.key ? (
+            <OfflinePanel />
+          ) : (
+            <Suspense fallback={loading}><Outlet /></Suspense>
+          )}
         </main>
       </div>
     </div>

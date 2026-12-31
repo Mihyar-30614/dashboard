@@ -1,3 +1,5 @@
+import { deviceOffline } from "../lib/connection";
+
 const BASE =
   ((import.meta as unknown as { env?: Record<string, string> }).env
     ?.VITE_LLM_API_URL as string | undefined) ?? "/api/seer";
@@ -44,6 +46,8 @@ async function req<T>(
    * of throwing, so callers keep the explanation, SQL, and query_id. */
   failureBody?: (parsed: unknown) => boolean,
 ): Promise<T> {
+  if (method !== "GET" && deviceOffline())
+    throw new LlmApiError(0, "You’re offline. Connect to the internet to ask a question.");
   const res = await fetch(BASE + path, {
     method,
     headers: seerHeaders(!!body),
