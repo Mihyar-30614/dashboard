@@ -348,4 +348,6 @@ No offsite job, upload backup or configuration backup is added.
 
 Use `npm run jobs:cron`, `jobs:install`, `jobs:check`, and `jobs:test` to preview,
 install, inspect and test scheduled work. Five-minute checks report job failures
-or stale execution; daily rotation bounds managed runner logs. The existing database cron job picks up the verifier automatically.
+or stale execution. The cron run emails `ALERT_EMAIL` (or `ADMIN_EMAIL`) when a job fails two checks in a row
+and again when it recovers. It works while the API or database is down, but not if cron or the host is. Running
+`jobs:check` yourself never sends email. Daily rotation bounds managed runner logs. The existing database cron job picks up the verifier automatically.

@@ -46,7 +46,8 @@
       "schedule": "*/5 * * * *",
       "command": [
         "$NODE",
-        "operations/check.cjs"
+        "operations/check.cjs",
+        "--alert"
       ],
       "cwd": ".",
       "maxAgeMs": 900000,
