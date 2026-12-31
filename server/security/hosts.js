@@ -60,6 +60,8 @@ async function provision(host) {
   ].join(";"));
   host.pool = new pg.Pool({ ...dbConfig, max: 3, options: `-c search_path=${schema}` });
   host.pool.on("error", err => console.error("Server database", host.id, err.message));
+  // Connections in use need their own listener; see db.js.
+  host.pool.on("connect", client => client.on("error", err => console.error("Server database connection lost", host.id, err.message)));
 }
 
 export async function withHost(id, work) {

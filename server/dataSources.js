@@ -85,6 +85,8 @@ export function getReadOnlyPool(name, p = defaultPath) {
     connectionTimeoutMillis: 5_000,
   });
   pool.on('error', (err) => console.error('ro pool error', name, err.message));
+  // Connections in use need their own listener; see db.js.
+  pool.on('connect', (client) => client.on('error', (err) => console.error('ro connection lost', name, err.message)));
   pools.set(name, pool);
   return pool;
 }

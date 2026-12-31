@@ -1,3 +1,4 @@
+import "./asyncErrors.js";
 import { hostStatus } from "./security/status.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -93,8 +94,9 @@ export function buildApp() {
     res.sendFile(path.join(WEB_PROD, "index.html"));
   });
 
-  app.use((err, _req, res, _next) => {
+  app.use((err, _req, res, next) => {
     console.error(err);
+    if (res.headersSent) return next(err);
     res.status(500).json({ error: "internal" });
   });
   return app;

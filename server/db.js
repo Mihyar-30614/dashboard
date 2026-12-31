@@ -14,6 +14,9 @@ export const dbConfig = {
 export const dbPool = new Pool(dbConfig);
 
 dbPool.on("error", (err) => console.error("dbPool error", err.message));
+// The pool only listens while a connection is idle. Without this, losing one
+// that a transaction holds would end the process.
+dbPool.on("connect", (client) => client.on("error", (err) => console.error("db connection lost", err.message)));
 
 const TRANSIENT_CODES = new Set(["57P01", "57P02", "57P03", "08000", "08001", "08003", "08004", "08006", "08007", "08P01"]);
 
