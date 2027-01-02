@@ -24,9 +24,9 @@ async function activeDebts(pool, me, E) {
     pool.query(
       `SELECT d.id::int, d.name, d.kind, d.active, d.currency,
               d.balance_cents::float8, d.apr_bps::float8, d.min_payment_cents::float8,
-              d.credit_limit_cents::float8, d.due_day, t.terms,
+              d.credit_limit_cents::float8, d.due_day, d.terms,
               (d.created_at AT TIME ZONE COALESCE(u.timezone, 'UTC'))::date::text AS created_on
-         FROM debts d JOIN users u ON u.id = d.user_id LEFT JOIN debt_terms t ON t.debt_id = d.id
+         FROM debts d JOIN users u ON u.id = d.user_id
         WHERE d.user_id = $1 AND d.active
         ORDER BY d.created_at, d.id`,
       [me.id],
