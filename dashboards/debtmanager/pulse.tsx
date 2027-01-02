@@ -5,6 +5,7 @@ type PulseData = {
   currency: string;
   debt_free_month: string | null;
   on_track: boolean;
+  reason: string | null;
   owed_cents: number;
   interest_cents: number;
   net_this_month_cents: number;
@@ -14,9 +15,9 @@ export function PulseBody({ p }: { p: PulseData }) {
   return (
     <>
       <Hero
-        value={p.debt_free_month ? monthLabel(p.debt_free_month) : p.on_track ? "Debt-free" : "Not on track"}
+        value={p.debt_free_month ? monthLabel(p.debt_free_month) : p.on_track ? "Debt-free" : p.reason === "missing_rate" ? "Check rates" : "Not on track"}
         label={p.debt_free_month ? "debt-free" : undefined}
-        tone={p.on_track ? "accent" : "bad"}
+        tone={p.on_track ? "accent" : p.reason === "missing_rate" ? "warn" : "bad"}
       />
       <Stats
         items={[

@@ -21,7 +21,7 @@ export function validateConfig(slug, cfg) {
   for (const key of ["enabled", "sql_source"]) {
     if (key in cfg && typeof cfg[key] !== "boolean") invalid(key);
   }
-  for (const key of ["pm2_name", "nginx_log", "nginx_site", "icon"]) {
+  for (const key of ["pm2_name", "nginx_log", "nginx_site", "icon", "api_dir"]) {
     if (key in cfg && !nonempty(cfg[key])) invalid(key);
   }
   if ("order" in cfg && !Number.isFinite(cfg.order)) invalid("order");
